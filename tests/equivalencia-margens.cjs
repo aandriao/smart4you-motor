@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 (async()=>{const motor=fs.readFileSync(path.resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v81.html'));
+await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v82.html'));
 const r=await p.evaluate(m=>{const out=[];const mk=(i,modelo,o)=>Object.assign({i,marca:'X',modelo,desc:'',un:'un',sis:'Automação',prod:100+i*7,inst:10+i,prog:5+i,cp:i%3?50+i:0,ci:i%4?5:0,cg:3,fo:'S',es:'I. FINA',cat:'au',sym:'gen'},o||{});
  S.lib=[mk(0,'A'),mk(1,'B',{cat:'av'}),mk(2,'C',{cat:'ti'}),mk(3,'D',{cat:'av'})];S.sys=[{id:'s1',name:'Ilum'}];S.sup=new Set();S.hubs=[];S.wps=[];
  const ser=x=>JSON.stringify(x,(k,v)=>typeof v==='function'?'fn':v instanceof Set?[...v]:v);

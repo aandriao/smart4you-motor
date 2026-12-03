@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 (async()=>{const motor=fs.readFileSync(path.resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v81.html'));
+await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v82.html'));
 const r=await p.evaluate(m=>{const M=(new Function(m+';return createMotor'))()(S);
  const hdr=['Marca','Modelo','Descrição','Unidade','Sistema','Preço Produto','Preço Instalção 2026','Preço Programação 2026','Preço Custo','Custo Instalação (2026)','Custo Programação (2026)','Estagio da Obra','Fornecedor  de Produto'];
  const sis=['Audio','Áudio','Automação','Câmeras','Cabeamento','Elétrica','Vídeo','Controle','Infra','Outros',''];

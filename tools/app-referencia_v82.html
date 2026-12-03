@@ -273,8 +273,7 @@ function xLen(a,pa,b,pb,wp,man){
 const CATS={av:'Áudio e Vídeo',au:'Automação',ti:'TI / Câmeras',el:'Elétrica'},O={av:0,au:1,ti:2,el:3};
 const catOf=s=>{s=s.toLowerCase();if(/c[âa]mera|cabeam|^ti$|infra/.test(s))return'ti';if(/^[aá]udio|^v[ií]deo|suporte|mobili|acess/.test(s))return'av';if(/^el[ée]trica/.test(s))return'el';if(/controle|automa|trilho|el[ée]trica/.test(s))return'au';return''};
 
-const SYMN={emb:'Caixa de embutir',sob:'Caixa de sobrepor',book:'Caixa bookshelf / torre',central:'Caixa central',sub:'Subwoofer',wifi:'Antena Wi-Fi',recv:'Receiver / amplificador',media:'Matriz / player / streaming',proj:'Projetor',tela:'Tela de projeção',tv:'TV / display',cam:'Câmera',nvr:'Gravador (NVR/DVR)',keypad:'Keypad / pulsador',sensor:'Sensor',rack:'Rack',switch:'Switch / roteador',mod:'Módulo de automação',persiana:'Persiana / cortina',ponto:'Ponto de rede / tomada',gen:'Outro item'};
-for(let n=1;n<=6;n++)SYMN['pul'+n]='Pulsador '+n+(n>1?' teclas':' tecla');for(let n=2;n<=12;n++)SYMN['kp'+n]='Keypad '+n+' teclas';SYMN.pul='Pulsador';SYMN.keypad='Keypad';
+const SYMN=(()=>{const o={emb:'Caixa de embutir',sob:'Caixa de sobrepor',book:'Caixa bookshelf / torre',central:'Caixa central',sub:'Subwoofer',wifi:'Antena Wi-Fi',recv:'Receiver / amplificador',media:'Matriz / player / streaming',proj:'Projetor',tela:'Tela de projeção',tv:'TV / display',cam:'Câmera',nvr:'Gravador (NVR/DVR)',keypad:'Keypad / pulsador',sensor:'Sensor',rack:'Rack',switch:'Switch / roteador',mod:'Módulo de automação',persiana:'Persiana / cortina',ponto:'Ponto de rede / tomada',gen:'Outro item'};for(let n=1;n<=6;n++)o['pul'+n]='Pulsador '+n+(n>1?' teclas':' tecla');for(let n=2;n<=12;n++)o['kp'+n]='Keypad '+n+' teclas';o.pul='Pulsador';o.keypad='Keypad';return o})();
 const SYMR=[['sup',/suporte|pedestal|backbox|flap|bracket/],['cam',/c[âa]mera|camera|cftv/],['nvr',/\bnvr\b|\bdvr\b|gravador/],['keypad',/keypad|pulsador|kpul|teclas/],['sensor',/sensor/],['mod',/m[óo]dulo|dimmer|driver|gateway|\bhub\b|central de automa/],['wifi',/wi-?fi|access point|antena|\bap\b/],['switch',/switch|roteador|router/],['rack',/\brack\b/],['proj',/projetor/],['media',/apple tv|streaming|streamer/],['tv',/\btv\b|televis/],['sub',/subwoofer|\bsub\b/],['central',/caixa central|central de embutir/],['emb',/embutir|embutid|in-wall|forro|\bteto\b/],['sob',/sobrepor|outdoor|pendente/],['recv',/receiver|amplific|pr[ée]-?amp|processador|\bavr\b/],['media',/matriz|matrix|apple tv|player|streaming|streamer|\bdac\b|downmixer|extrator/],['tela',/retr[áa]til|multiformato|tensionad|tela de proje|proje[çc][ãa]o/],['persiana',/persiana|cortina|trilho|motor/],['ponto',/ponto de|rj-?45|keystone|expansor/],['book',/caixa|bookshelf|torre|standmount/]];
 const keyN=p=>{const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase(),m=/(\d{1,2})\s*(?:teclas|botões|botoes|bot[ãa]o|acionamentos)/.exec(t)||/kpuls?\s*-?\s*(\d{1,2})/.exec(t)||/(?:keypad|pulsador)[^\d]{0,14}(\d{1,2})\b/.exec(t);return m?+m[1]:0};
 const symOf=p=>{const t=(p.modelo+' '+p.desc).toLowerCase();for(const[k,r]of SYMR)if(r.test(t)){if(k==='keypad'){const n=keyN(p);return /pul[sz]?ador|kpul/.test(t)?(n>=1&&n<=6?'pul'+n:'pul'):(n>=2&&n<=12?'kp'+n:'keypad')}return k==='sup'?'gen':k}return'gen'};
@@ -1225,10 +1224,13 @@ $('#tabC').onclick=()=>tab('C');$('#tabO').onclick=()=>tab('O');$('#tabM').oncli
 /* ===== Salvar / abrir projeto ===== */
 const PJSKIP=new Set(['fx','fp','pf','cf','cmpSame','hubSel','sysSel','symsel','q','sys','mImp','mCar','mVen','admIn']);
 const pjSay=t=>{$('#pjMsg').textContent=t};
+/* Formato do arquivo de projeto (sem tela) */
+function pjPack(inp,plans){
+ return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i}))}}
 function pjData(){
  const inp={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(e.type==='file'||e.type==='password'||PJSKIP.has(e.id))return;inp[e.id]=e.type==='checkbox'?e.checked:e.value});
  const plans=S.plans.map(p=>{let u=null;if(p.img){const c=document.createElement('canvas');c.width=p.img.width;c.height=p.img.height;c.getContext('2d').drawImage(p.img,0,0);u=c.toDataURL('image/jpeg',.92)}return{label:p.label,img:u,pxm:p.pxm,pdf:!!p.pdf}});
- return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i}))}}
+ return pjPack(inp,plans)}
 $('#pjSv').onclick=async()=>{
  try{
   if(!S.items.length&&!S.hubs.length&&!S.img)return pjSay('Nada para salvar ainda: carregue a planta ou posicione itens.');
@@ -1241,14 +1243,17 @@ $('#pjOp').onclick=()=>$('#pf').click();
 $('#pf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;S.cmp=null;
  try{const d=JSON.parse(await f.text());if(d.app!=='orcamento-croqui'||!Array.isArray(d.items))throw new Error('este arquivo não é um projeto salvo desta ferramenta');await pjLoad(d);pjSay('Projeto aberto: '+f.name)}
  catch(err){pjSay('Não foi possível abrir o projeto: '+err.message)}};
-async function pjLoad(d){
- const pls=d.plans&&d.plans.length?d.plans:[{label:'Planta 1',img:d.img,pxm:d.pxm||0,pdf:d.pdf}],np=[];
- for(const q of pls){let c=null;if(q.img){const im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(new Error('planta inválida'));im.src=q.img});c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0)}np.push({label:q.label||('Planta '+(np.length+1)),img:c,pxm:q.pxm||0,pdf:!!q.pdf})}
- S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;{const im=S.img;if(im){cv.width=im.width;cv.height=im.height}}
+/* Restaura o estado a partir do arquivo de projeto (sem tela); np = plantas já decodificadas */
+function pjRestore(d,np){
+ S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;
  S.lib=d.lib||[];S.oldLib=null;if(d.leg)S.leg=d.leg;S.hubs=d.hubs||[];S.hid=d.hid||0;S.hseq=d.hseq||{QA:0,CAV:0,CTI:0};S.sys=d.sys||[];S.sid=d.sid||0;S.pick=d.pick||{};S.sup=new Set(d.sup||[]);S.ntlNo=d.ntlNo||{};S.ambs=d.ambs||[];S.wps=d.wps||[];S.ipNo=d.ipNo||{};
  S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
  S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
- S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;
+ S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
+async function pjLoad(d){
+ const pls=d.plans&&d.plans.length?d.plans:[{label:'Planta 1',img:d.img,pxm:d.pxm||0,pdf:d.pdf}],np=[];
+ for(const q of pls){let c=null;if(q.img){const im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=()=>ko(new Error('planta inválida'));im.src=q.img});c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0)}np.push({label:q.label||('Planta '+(np.length+1)),img:c,pxm:q.pxm||0,pdf:!!q.pdf})}
+ pjRestore(d,np);{const im=S.img;if(im){cv.width=im.width;cv.height=im.height}}
  document.querySelectorAll('#cat button').forEach(x=>x.classList.toggle('on',x.dataset.c===''));
  fillSys();fillCab();renderSys();renderProj();renderPlans();renderHubs();fillSysSel();
  const inp=d.inp||{};Object.keys(inp).forEach(id=>{const e=document.getElementById(id);if(!e||e.type==='file'||PJSKIP.has(id))return;if(e.type==='checkbox')e.checked=!!inp[id];else e.value=inp[id]});
@@ -1333,9 +1338,11 @@ function anTable(){const BL=propBlocks();if(!BL.length)return '<div class="mut">
  BL.forEach(b=>{const col=DC[b.d]||DC[''],n=b.L.length;h+=`<tr class="bd"><td colspan="9" style="background:${col}">${esc(b.nm)}</td></tr>`;
   b.L.forEach((x,i)=>{h+=`<tr class="${x.cls}${x.rem?' rm':''}">`+(i===0?`<td rowspan="${n}" class="sl">${esc(b.nm)}</td>`:'')+`<td>${esc(x.amb||'—')}</td><td class="c">${nq(x.q)}</td><td class="c">${esc(x.un)}</td><td class="c${x.cl?' cl':''}">${esc(x.marca)}</td><td${x.cl?' class="cl"':''}>${esc(x.desc)}</td><td class="c"><b>${x.i}</b></td><td class="c"><b>${x.g}</b></td>`+(i===0?`<td rowspan="${n}" class="rr"><b>${brl(b.tot)}</b></td>`:'')+'</tr>'})});
  return h+'</tbody></table>'}
+/* Totais da visão sintética (sem tela): por bloco e por disciplina */
+function syCore(BL){const T={},ds=['au','av','ti','el',''],NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI',el:'Elétrica','':'Projeto'};let tot=0;
+ BL.forEach(b=>{T[b.d]=(T[b.d]||0)+b.tot;tot+=b.tot});const use=ds.filter(d=>T[d]>0.004);return{T,NM,tot,use}}
 function syTable(){const BL=propBlocks().filter(b=>b.L.some(x=>!x.rem));if(!BL.length)return '';
- const T={},ds=['au','av','ti','el',''],NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI',el:'Elétrica','':'Projeto'};let tot=0;
- BL.forEach(b=>{T[b.d]=(T[b.d]||0)+b.tot;tot+=b.tot});const use=ds.filter(d=>T[d]>0.004);
+ const{T,NM,tot,use}=syCore(BL);
  let h='<table class="sy"><thead><tr><th style="text-align:left">TOTAIS</th><th>TOTAL DO BLOCO</th>'+use.map(d=>`<th style="background:${DC[d]};color:#fff">${NM[d]}</th>`).join('')+'</tr></thead><tbody>';
  BL.forEach(b=>{h+=`<tr><td class="lb">${esc(b.nm)}</td><td class="rr">${brl(b.tot)}</td>`+use.map(d=>`<td class="rr">${d===b.d?brl(b.tot):''}</td>`).join('')+'</tr>'});
  return h+`<tr class="tt"><td class="lb">TOTAL</td><td class="rr">${brl(tot)}</td>`+use.map(d=>`<td class="rr" style="background:${DC[d]};color:#fff">${brl(T[d])}</td>`).join('')+'</tr></tbody></table>'}
@@ -1347,11 +1354,15 @@ function projScopeTbl(){const P=S.proj;if(!P.rooms.length)return '';
  h+=`<div class="tx" style="margin-top:8pt;font-size:9pt"><b>Projetos complementares:</b> Redes ${P.rede?ck+' incluído':'— não incluído'} · PABX ${P.pabx?ck+' incluído':'— não incluído'} · Câmeras ${P.cam?ck+' incluído':'— não incluído'}</div>`;
  if(c.total>0)h+=`<div class="tx" style="margin-top:6pt;font-size:10pt"><b>Valor do projeto executivo: ${brl(c.total)}</b></div>`;
  return h}
-function scopeTbl(){
+/* Matriz de escopo (sem tela): aparelhos por ambiente x tipo */
+function scopeCore(){
  const C={},R={};S.items.filter(i=>!isM(i.p)).forEach(i=>{const d=catI(i)||'',lab=SYMN[i.sym||i.p.sym]||'Outro item',ck=d+'|'+lab,rk=i.amb||'Sem ambiente';C[ck]=C[ck]||{d,lab,t:0};R[rk]=R[rk]||{n:rk,c:{}};R[rk].c[ck]=(R[rk].c[ck]||0)+i.qty;C[ck].t+=i.qty});
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
- if(!cols.length)return '<div class="mut">Nenhum aparelho posicionado no croqui.</div>';
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
+ return{C,cols,rows,grp,NM}}
+function scopeTbl(){
+ const{C,cols,rows,grp,NM}=scopeCore();
+ if(!cols.length)return '<div class="mut">Nenhum aparelho posicionado no croqui.</div>';
  const fs=cols.length>28?'6pt':cols.length>18?'7pt':'8pt';
  let h=`<table class="sm" style="font-size:${fs}"><thead><tr><th rowspan="2" style="text-align:left;min-width:34mm">AMBIENTE</th>`+grp.map(g=>`<th colspan="${g.n}" style="background:${DC[g.d]||DC['']};color:#fff">${NM[g.d]||'Outros'}</th>`).join('')+'</tr><tr>'+cols.map(k=>`<th class="vt"><div>${esc(C[k].lab)}</div></th>`).join('')+'</tr></thead><tbody>';
  rows.forEach(r=>{h+=`<tr><td class="lb">${esc(r.n)}</td>`+cols.map(k=>`<td class="c">${r.c[k]||''}</td>`).join('')+'</tr>'});

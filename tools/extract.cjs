@@ -22,7 +22,7 @@ const picked=[...need].sort((a,b)=>a-b);
 const bad=/\$\(|document\.|window\.|getContext|createElement|innerHTML|requestAnimationFrame|localStorage|XLSX|pdfjsLib/;
 const report=[];picked.forEach(i=>{const t=order[i].text;if(bad.test(t))report.push([order[i].names.join(','),(t.match(bad)||[])[0]])});
 const body=picked.map(i=>order[i].text.replace(/^\s*\n/,'')).join('\n');
-fs.writeFileSync(process.argv[4],`// GERADO por extract.js a partir de orcamento-croqui.html — não editar à mão.\nexport function createMotor(S){\nconst $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:''}};\n${body}\nreturn{${entries.join(',')}}}\n`);
+fs.writeFileSync(process.argv[4],`// GERADO por extract.js a partir de orcamento-croqui.html — não editar à mão.\nexport function createMotor(S){\nconst $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:'',getContext(){return{}},parentElement:null}};\n${body}\nreturn{${entries.join(',')}}}\n`);
 console.log('statements',picked.length,'bytes',body.length);console.log('DOM no fecho:',JSON.stringify(report));
 // diagnóstico: quem puxou cada função de tela
 if(process.env.WHY){const target=process.env.WHY;const rev=new Map();picked.forEach(i=>{for(const id of idsOf(order[i].st))if(!provided.has(id)&&decl.has(id)&&order[decl.get(id)].names.length){const k=order[decl.get(id)].names[0];if(!rev.has(k))rev.set(k,new Set());rev.get(k).add(order[i].names[0])}});console.log(target,'<-',[...(rev.get(target)||[])])}

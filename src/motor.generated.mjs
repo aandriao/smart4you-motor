@@ -1,6 +1,6 @@
 // GERADO por extract.js a partir de orcamento-croqui.html — não editar à mão.
 export function createMotor(S){
-const $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:''}};
+const $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:'',getContext(){return{}},parentElement:null}};
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CC={av:'#1f5fbf',au:'#7c3aed',ti:'#d9480f',el:'#2f855a','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
@@ -34,6 +34,7 @@ function xLen(a,pa,b,pb,wp,man){
  return{len:A+B,miss}}
 const CATS={av:'Áudio e Vídeo',au:'Automação',ti:'TI / Câmeras',el:'Elétrica'},O={av:0,au:1,ti:2,el:3};
 const catOf=s=>{s=s.toLowerCase();if(/c[âa]mera|cabeam|^ti$|infra/.test(s))return'ti';if(/^[aá]udio|^v[ií]deo|suporte|mobili|acess/.test(s))return'av';if(/^el[ée]trica/.test(s))return'el';if(/controle|automa|trilho|el[ée]trica/.test(s))return'au';return''};
+const SYMN=(()=>{const o={emb:'Caixa de embutir',sob:'Caixa de sobrepor',book:'Caixa bookshelf / torre',central:'Caixa central',sub:'Subwoofer',wifi:'Antena Wi-Fi',recv:'Receiver / amplificador',media:'Matriz / player / streaming',proj:'Projetor',tela:'Tela de projeção',tv:'TV / display',cam:'Câmera',nvr:'Gravador (NVR/DVR)',keypad:'Keypad / pulsador',sensor:'Sensor',rack:'Rack',switch:'Switch / roteador',mod:'Módulo de automação',persiana:'Persiana / cortina',ponto:'Ponto de rede / tomada',gen:'Outro item'};for(let n=1;n<=6;n++)o['pul'+n]='Pulsador '+n+(n>1?' teclas':' tecla');for(let n=2;n<=12;n++)o['kp'+n]='Keypad '+n+' teclas';o.pul='Pulsador';o.keypad='Keypad';return o})();
 const SYMR=[['sup',/suporte|pedestal|backbox|flap|bracket/],['cam',/c[âa]mera|camera|cftv/],['nvr',/\bnvr\b|\bdvr\b|gravador/],['keypad',/keypad|pulsador|kpul|teclas/],['sensor',/sensor/],['mod',/m[óo]dulo|dimmer|driver|gateway|\bhub\b|central de automa/],['wifi',/wi-?fi|access point|antena|\bap\b/],['switch',/switch|roteador|router/],['rack',/\brack\b/],['proj',/projetor/],['media',/apple tv|streaming|streamer/],['tv',/\btv\b|televis/],['sub',/subwoofer|\bsub\b/],['central',/caixa central|central de embutir/],['emb',/embutir|embutid|in-wall|forro|\bteto\b/],['sob',/sobrepor|outdoor|pendente/],['recv',/receiver|amplific|pr[ée]-?amp|processador|\bavr\b/],['media',/matriz|matrix|apple tv|player|streaming|streamer|\bdac\b|downmixer|extrator/],['tela',/retr[áa]til|multiformato|tensionad|tela de proje|proje[çc][ãa]o/],['persiana',/persiana|cortina|trilho|motor/],['ponto',/ponto de|rj-?45|keystone|expansor/],['book',/caixa|bookshelf|torre|standmount/]];
 const keyN=p=>{const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase(),m=/(\d{1,2})\s*(?:teclas|botões|botoes|bot[ãa]o|acionamentos)/.exec(t)||/kpuls?\s*-?\s*(\d{1,2})/.exec(t)||/(?:keypad|pulsador)[^\d]{0,14}(\d{1,2})\b/.exec(t);return m?+m[1]:0};
 const symOf=p=>{const t=(p.modelo+' '+p.desc).toLowerCase();for(const[k,r]of SYMR)if(r.test(t)){if(k==='keypad'){const n=keyN(p);return /pul[sz]?ador|kpul/.test(t)?(n>=1&&n<=6?'pul'+n:'pul'):(n>=2&&n<=12?'kp'+n:'keypad')}return k==='sup'?'gen':k}return'gen'};
@@ -69,6 +70,7 @@ function sym(g,t,x,y,k,c,sc){
  g.restore()}
 const isM=p=>['m','mt','mts','metro','metros'].includes(p.un.toLowerCase());
 const cv=$('#cv');
+let cx=cv.getContext('2d');
 const V={cv:{c:cv,w:cv.parentElement,z:1}};
 /* Leitura da biblioteca (linhas da aba “Biblioteca” → produtos); pura, sem tela */
 function parseLib(rows,hdr0){
@@ -90,6 +92,7 @@ const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).sli
 const wpFor=(amb,pav,disc)=>!amb||!disc?null:(S.wps||[]).find(w=>w.amb===amb&&w.disc===disc&&String(w.pav||'Térreo').toLowerCase()===String(pav||'Térreo').toLowerCase())||null,
  wpLen=(a,b,wp,man)=>{const d=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]);return wp?d(a,wp.pt)+d(wp.pt,b):d(a,b)},
  viaTx=r=>r&&r.via?' (inclui a passagem pelo ponto de chegada de '+esc(r.via.amb)+' · '+(CATS[r.via.disc]||r.via.disc)+')':'';
+function lab(p,t,k,c){cx.font='bold '+(13*k)+'px system-ui';const w=cx.measureText(t).width+8*k;cx.fillStyle=c;cx.fillRect(p[0],p[1]-14*k,w,18*k);cx.fillStyle='#fff';cx.fillText(t,p[0]+4*k,p[1])}
 const FM={},fornNorm=v=>{const t=String(v==null?'':v).replace(/\s+/g,' ').trim();if(!t)return 'Sem fornecedor';const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return FM[k]||(FM[k]=t)},
  EST=['PROJETO','CABEAMENTO','I. GROSSA','I. FINA'],estNorm=v=>{const t=String(v==null?'':v).trim();if(!t)return 'Sem estágio';const k=t.replace(/[\s.]/g,'').toUpperCase();return k==='IFINA'?'I. FINA':k==='IGROSSA'?'I. GROSSA':k==='CABEAMENTO'?'CABEAMENTO':k==='PROJETO'?'PROJETO':t.toUpperCase()},
  estIdx=e=>{const i=EST.indexOf(e);return i<0?99:i};
@@ -274,14 +277,44 @@ function purchCore(L,byF){const A={};
   const subs=kb.map(b=>{const it=A[a][b].sort((x,y)=>x.p.marca.localeCompare(y.p.marca)||x.p.modelo.localeCompare(y.p.modelo));it.forEach(x=>{n+=x.q});return{b,total:sum(it),items:it.map(x=>({p:x.p,q:x.q,custo:cs(x)}))}});
   return{a,total:ta,subs}});
  return{groups,G,n}}
+const rowV=r=>(r.va||0)+(r.b||0)+r.c;
+/* Formato do arquivo de projeto (sem tela) */
+function pjPack(inp,plans){
+ return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i}))}}
+/* Restaura o estado a partir do arquivo de projeto (sem tela); np = plantas já decodificadas */
+function pjRestore(d,np){
+ S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;
+ S.lib=d.lib||[];S.oldLib=null;if(d.leg)S.leg=d.leg;S.hubs=d.hubs||[];S.hid=d.hid||0;S.hseq=d.hseq||{QA:0,CAV:0,CTI:0};S.sys=d.sys||[];S.sid=d.sid||0;S.pick=d.pick||{};S.sup=new Set(d.sup||[]);S.ntlNo=d.ntlNo||{};S.ambs=d.ambs||[];S.wps=d.wps||[];S.ipNo=d.ipNo||{};
+ S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
+ S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
+ S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
 /* ===== Comparativo com a versão anterior ===== */
 const cmpKeyOf=r=>[r.d||'',sysLbl(r.sys),r.p.marca,r.p.modelo,r.amb||'',r.ig?'i':r.pg?'g':r.link?'c':'n'].join('|');
 function cmpMap(rows){const m={};rows.forEach(r=>{const p=r.p,k=cmpKeyOf(r),x=m[k]=m[k]||{k,d:r.d||'',sys:sysLbl(r.sys),lbl:p.marca+' '+p.modelo,marca:p.marca,modelo:p.modelo,desc:p.desc||'',amb:r.amb||'',kind:r.ig?'inst':r.pg?'prog':r.link?'cabo':'item',un:p.un,q:0,v:0,cost:0};x.q+=r.q;x.v+=(r.va||0)+(r.b||0)+r.c;x.cost+=(r.cm||0)+(r.ci||0)+r.cg});return m}
 function cmpDiff(){const A=S.cmp.rows,B=cmpMap(S.rows||[]),eq=(a,b)=>Math.abs(a-b)<.005,out=[];
  new Set(Object.keys(A).concat(Object.keys(B))).forEach(k=>{const a=A[k],b=B[k];out.push({k,a,b,ref:b||a,st:!a?'ins':!b?'rem':(eq(a.q,b.q)&&eq(a.v,b.v)&&eq(a.cost,b.cost))?'same':'chg'})});
  return out.sort((x,y)=>(O[x.ref.d]??3)-(O[y.ref.d]??3)||x.ref.sys.localeCompare(y.ref.sys)||x.ref.amb.localeCompare(y.ref.amb)||x.ref.lbl.localeCompare(y.ref.lbl))}
+const KL={item:'',cabo:'Cabeamento — ',prog:'Programação — ',inst:'Instalação — '};
 function cmpTot(D){const t={};D.forEach(x=>{const d=x.ref.d,g=t[d]=t[d]||{va:0,vb:0,ca:0,cb:0};if(x.a){g.va+=x.a.v;g.ca+=x.a.cost}if(x.b){g.vb+=x.b.v;g.cb+=x.b.cost}});
  const rows=Object.keys(t).sort((a,b)=>(O[a]??3)-(O[b]??3)).map(d=>Object.assign({d},t[d])),T=rows.reduce((a,g)=>({va:a.va+g.va,vb:a.vb+g.vb,ca:a.ca+g.ca,cb:a.cb+g.cb}),{va:0,vb:0,ca:0,cb:0});return{rows,T}}
 const DC={au:'#c00000',av:'#375623',ti:'#1f3864',el:'#7f6000','':'#7f7f7f'},MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
  dlong=d=>d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),nq=q=>(+q).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore}}
+function propBlocks(){
+ const cm=S.cmp?cmpMap(S.rows||[]):null,B={},sidx=s=>s==='prog'?10000:s==='inst'?9998:s?S.sys.findIndex(y=>y.id===s):9999;
+ const add=(d,sl,si,x)=>{const k=d+'|'+sl,b=B[k]=B[k]||{d,sl,nm:sl==='Sem sistema'?(CATS[d]||'Outros')+' — sem sistema definido':sl,si,L:[],tot:0};b.L.push(x);if(!x.rem)b.tot+=x.v};
+ (S.rows||[]).forEach(r=>{const p=r.p;let cls='';
+  if(cm){const k=cmpKeyOf(r),a=S.cmp.rows[k],b=cm[k];if(!a||Math.abs(a.q-b.q)>.004||Math.abs(a.v-b.v)>.004)cls='or'}
+  add(r.d||'',r.prj?'Projeto executivo':sysLbl(r.sys),sidx(r.sys),{amb:r.amb||'',q:r.q,un:p.un,marca:p.marca,desc:(r.ig?'Instalação — ':r.pg?'Programação — ':'')+p.modelo+(p.desc&&p.desc!==p.modelo?' — '+p.desc:''),i:r.ig?'Sim':r.pg?'—':(r.qi>0?'Sim':'Não'),g:r.pg?'Sim':r.ig?'—':(r.qg>0?'Sim':'Não'),v:rowV(r),cl:/cliente/i.test(p.marca||''),cls,rem:false})});
+ if(cm)Object.keys(S.cmp.rows).forEach(k=>{if(cm[k])return;const a=S.cmp.rows[k],ex=B[a.d+'|'+a.sys];
+  add(a.d,a.sys,ex?ex.si:9997,{amb:a.amb,q:a.q,un:a.un,marca:a.marca||a.lbl,desc:(KL[a.kind]||'')+(a.modelo||'')+(a.desc?' — '+a.desc:''),i:'—',g:'—',v:a.v,cl:false,cls:'or',rem:true})});
+ return Object.values(B).sort((a,b)=>(O[a.d]??3)-(O[b.d]??3)||a.si-b.si||a.sl.localeCompare(b.sl))}
+/* Totais da visão sintética (sem tela): por bloco e por disciplina */
+function syCore(BL){const T={},ds=['au','av','ti','el',''],NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI',el:'Elétrica','':'Projeto'};let tot=0;
+ BL.forEach(b=>{T[b.d]=(T[b.d]||0)+b.tot;tot+=b.tot});const use=ds.filter(d=>T[d]>0.004);return{T,NM,tot,use}}
+/* Matriz de escopo (sem tela): aparelhos por ambiente x tipo */
+function scopeCore(){
+ const C={},R={};S.items.filter(i=>!isM(i.p)).forEach(i=>{const d=catI(i)||'',lab=SYMN[i.sym||i.p.sym]||'Outro item',ck=d+'|'+lab,rk=i.amb||'Sem ambiente';C[ck]=C[ck]||{d,lab,t:0};R[rk]=R[rk]||{n:rk,c:{}};R[rk].c[ck]=(R[rk].c[ck]||0)+i.qty;C[ck].t+=i.qty});
+ const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
+ const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
+ return{C,cols,rows,grp,NM}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore}}
