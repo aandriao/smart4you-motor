@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const motor=fs.readFileSync(require('path').resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:1400}});const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+require('path').resolve(__dirname,'../tools/app-referencia_v80.html')+'');
+await p.goto('file://'+require('path').resolve(__dirname,'../tools/app-referencia_v81.html')+'');
 const res=await p.evaluate((motor)=>{
  const M=(new Function(motor+';return createMotor'))();
  const mk=(i,modelo,desc,un,sis,prod)=>({i,marca:'X',modelo,desc,un:un||'un',sis:sis||'Automação',prod:prod||100,inst:10,prog:5,cp:1,ci:1,cg:0,fo:'S',es:'I. FINA',cat:catOf(sis||'Automação')});

@@ -68,6 +68,8 @@ function sym(g,t,x,y,k,c,sc){
   default:g.beginPath();g.moveTo(0,-7);g.lineTo(7,0);g.lineTo(0,7);g.lineTo(-7,0);g.closePath();g.stroke();C(0,0,1.5,1)}
  g.restore()}
 const isM=p=>['m','mt','mts','metro','metros'].includes(p.un.toLowerCase());
+const cv=$('#cv');
+const V={cv:{c:cv,w:cv.parentElement,z:1}};
 /* Leitura da biblioteca (linhas da aba “Biblioteca” → produtos); pura, sem tela */
 function parseLib(rows,hdr0){
  const hdr=(hdr0||[]).map(h=>String(h==null?'':h).replace(/\s+/g,' ').trim()),nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
@@ -92,6 +94,7 @@ const FM={},fornNorm=v=>{const t=String(v==null?'':v).replace(/\s+/g,' ').trim()
  EST=['PROJETO','CABEAMENTO','I. GROSSA','I. FINA'],estNorm=v=>{const t=String(v==null?'':v).trim();if(!t)return 'Sem estágio';const k=t.replace(/[\s.]/g,'').toUpperCase();return k==='IFINA'?'I. FINA':k==='IGROSSA'?'I. GROSSA':k==='CABEAMENTO'?'CABEAMENTO':k==='PROJETO'?'PROJETO':t.toUpperCase()},
  estIdx=e=>{const i=EST.indexOf(e);return i<0?99:i};
 const keepPg=d=>d==='au'||d==='ti';
+const sysLbl=s=>s==='prog'?'Programação de itens de outras categorias':s==='inst'?'Instalação de aparelhos de AV e de controle IR':s?sysName(s):'Sem sistema';
 /* Núcleo do orçamento (sem tela): agrupa itens em linhas e calcula totais/subtotais */
 function budgetCore(AL){const g={};
  AL.forEach(it=>{const d=catI(it),sv=S.sys.some(x=>x.id===it.sys)?it.sys:null,am=it.amb||'',k=d+'|'+(sv||'')+'|'+it.p.i+'|'+am+(it.link?'|L'+(it.sub||''):''),
@@ -243,6 +246,42 @@ function ipPlan(){const m={},warn=new Set();
  Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isIPM(i.p)&&(i.hub===x.qa.id||i.ipFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.ceil(x.D/36);x.add=Math.max(x.need-x.have,0)});
  return{m,warn:[...warn]}}
 function sysOf(d){return S.sys.filter(x=>x.disc===d)}
+function sysName(id){const x=S.sys.find(y=>y.id===id);return x?x.name:''}
+const pcv=id=>Math.max(0,+$(id).value||0),pctf=n=>(n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',
+ mcls=v=>v<0?'neg':'pos',afac=(im,n)=>{if(n<=0)return 1;let a=0;for(let k=1;k<=n;k++)a+=1/Math.pow(1+im,k);return a/n};
+/* Núcleo financeiro (sem tela): P = {imp,car,sel,ent,par,ven,arq,altE (em %, entrada em R$), keep:'pct'|'val'} */
+function marginCore(rows,P){
+ let V=0,CMV=0,CS=0;const grp={},miss=new Set();
+ rows.forEach(r=>{const p=r.p,vp=r.va||0,vs=(r.b||0)+r.c,cm=r.cm||0,cs=(r.ci||0)+r.cg;
+  V+=vp+vs;CMV+=cm;CS+=cs;const k=r.d+'|'+(r.sys||''),g=grp[k]=grp[k]||{d:r.d,sys:r.sys,v:0,cm:0,cs:0};g.v+=vp+vs;g.cm+=cm;g.cs+=cs;
+  if(!r.pg&&((p.prod>0&&!p.cp)||(r.qi>0&&p.inst>0&&!p.ci)||(r.qg>0&&p.prog>0&&!p.cg)))miss.add(p.marca+' '+p.modelo)});
+ const c0=x=>Math.max(0,+x||0),imp=c0(P.imp)/100,car=c0(P.car)/100,sel=c0(P.sel)/100,n=Math.floor(c0(P.par)),ven=c0(P.ven)/100,arq=c0(P.arq)/100,
+  im=Math.pow(1+sel,1/12)-1,entIn=c0(P.ent);
+ let entR=entIn;const over=entIn>V&&V>0;if(n<=0||entR>V)entR=V;
+ const ef=V?entR/V:1,ps=1-ef,af=afac(im,n),parc=V*ps,finR=ps*(1-af),carR=ps*car,t0=imp+ven+arq,dR=t0+carR+finR;
+ const dImp=V*imp,dCar=V*carR,dFin=V*finR,dVen=V*ven,dArq=V*arq,net=V-dImp-dCar-dFin-dVen-dArq,mg=net-CMV-CS;
+ const keepPct=P.keep==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(c0(P.altE),100)/100;
+ const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
+ return{V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
+/* Núcleo do pedido de compras (sem tela): produtos do orçamento → grupos fornecedor/estágio com custo */
+function purchList(rows){const g={};(rows||[]).forEach(r=>{const p=r.p;if(r.pg||r.prj||/^serv/i.test(p.un)||!(p.prod>0||p.cp>0))return;const k=p.i,x=g[k]=g[k]||{p,q:0};x.q+=r.q});return Object.values(g)}
+function purchCore(L,byF){const A={};
+ L.forEach(x=>{const a=byF?x.p.fo:x.p.es,b=byF?x.p.es:x.p.fo;((A[a]=A[a]||{})[b]=A[a][b]||[]).push(x)});
+ const ka=Object.keys(A).sort((a,b)=>byF?a.localeCompare(b):estIdx(a)-estIdx(b)||a.localeCompare(b));
+ let G=0,n=0;const cs=x=>x.q*x.p.cp,sum=a=>a.reduce((s,x)=>s+cs(x),0);
+ const groups=ka.map(a=>{const kb=Object.keys(A[a]).sort((x,y)=>byF?estIdx(x)-estIdx(y)||x.localeCompare(y):x.localeCompare(y));
+  const ta=kb.reduce((s,b)=>s+sum(A[a][b]),0);G+=ta;
+  const subs=kb.map(b=>{const it=A[a][b].sort((x,y)=>x.p.marca.localeCompare(y.p.marca)||x.p.modelo.localeCompare(y.p.modelo));it.forEach(x=>{n+=x.q});return{b,total:sum(it),items:it.map(x=>({p:x.p,q:x.q,custo:cs(x)}))}});
+  return{a,total:ta,subs}});
+ return{groups,G,n}}
+/* ===== Comparativo com a versão anterior ===== */
+const cmpKeyOf=r=>[r.d||'',sysLbl(r.sys),r.p.marca,r.p.modelo,r.amb||'',r.ig?'i':r.pg?'g':r.link?'c':'n'].join('|');
+function cmpMap(rows){const m={};rows.forEach(r=>{const p=r.p,k=cmpKeyOf(r),x=m[k]=m[k]||{k,d:r.d||'',sys:sysLbl(r.sys),lbl:p.marca+' '+p.modelo,marca:p.marca,modelo:p.modelo,desc:p.desc||'',amb:r.amb||'',kind:r.ig?'inst':r.pg?'prog':r.link?'cabo':'item',un:p.un,q:0,v:0,cost:0};x.q+=r.q;x.v+=(r.va||0)+(r.b||0)+r.c;x.cost+=(r.cm||0)+(r.ci||0)+r.cg});return m}
+function cmpDiff(){const A=S.cmp.rows,B=cmpMap(S.rows||[]),eq=(a,b)=>Math.abs(a-b)<.005,out=[];
+ new Set(Object.keys(A).concat(Object.keys(B))).forEach(k=>{const a=A[k],b=B[k];out.push({k,a,b,ref:b||a,st:!a?'ins':!b?'rem':(eq(a.q,b.q)&&eq(a.v,b.v)&&eq(a.cost,b.cost))?'same':'chg'})});
+ return out.sort((x,y)=>(O[x.ref.d]??3)-(O[y.ref.d]??3)||x.ref.sys.localeCompare(y.ref.sys)||x.ref.amb.localeCompare(y.ref.amb)||x.ref.lbl.localeCompare(y.ref.lbl))}
+function cmpTot(D){const t={};D.forEach(x=>{const d=x.ref.d,g=t[d]=t[d]||{va:0,vb:0,ca:0,cb:0};if(x.a){g.va+=x.a.v;g.ca+=x.a.cost}if(x.b){g.vb+=x.b.v;g.cb+=x.b.cost}});
+ const rows=Object.keys(t).sort((a,b)=>(O[a]??3)-(O[b]??3)).map(d=>Object.assign({d},t[d])),T=rows.reduce((a,g)=>({va:a.va+g.va,vb:a.vb+g.vb,ca:a.ca+g.ca,cb:a.cb+g.cb}),{va:0,vb:0,ca:0,cb:0});return{rows,T}}
 const DC={au:'#c00000',av:'#375623',ti:'#1f3864',el:'#7f6000','':'#7f7f7f'},MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
  dlong=d=>d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),nq=q=>(+q).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore}}

@@ -1013,18 +1013,26 @@ $('#delMsg').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 const pcv=id=>Math.max(0,+$(id).value||0),pctf=n=>(n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',
  mcls=v=>v<0?'neg':'pos',afac=(im,n)=>{if(n<=0)return 1;let a=0;for(let k=1;k<=n;k++)a+=1/Math.pow(1+im,k);return a/n};
-function renderMargin(){
- const rows=S.rows||[];let V=0,CMV=0,CS=0;const grp={},miss=new Set();
+/* Núcleo financeiro (sem tela): P = {imp,car,sel,ent,par,ven,arq,altE (em %, entrada em R$), keep:'pct'|'val'} */
+function marginCore(rows,P){
+ let V=0,CMV=0,CS=0;const grp={},miss=new Set();
  rows.forEach(r=>{const p=r.p,vp=r.va||0,vs=(r.b||0)+r.c,cm=r.cm||0,cs=(r.ci||0)+r.cg;
   V+=vp+vs;CMV+=cm;CS+=cs;const k=r.d+'|'+(r.sys||''),g=grp[k]=grp[k]||{d:r.d,sys:r.sys,v:0,cm:0,cs:0};g.v+=vp+vs;g.cm+=cm;g.cs+=cs;
   if(!r.pg&&((p.prod>0&&!p.cp)||(r.qi>0&&p.inst>0&&!p.ci)||(r.qg>0&&p.prog>0&&!p.cg)))miss.add(p.marca+' '+p.modelo)});
- const imp=pcv('#mImp')/100,car=pcv('#mCar')/100,sel=pcv('#mSel')/100,n=Math.floor(pcv('#mPar')),ven=pcv('#mVen')/100,arq=pcv('#mArq')/100,
-  im=Math.pow(1+sel,1/12)-1,entIn=pcv('#mEnt');
+ const c0=x=>Math.max(0,+x||0),imp=c0(P.imp)/100,car=c0(P.car)/100,sel=c0(P.sel)/100,n=Math.floor(c0(P.par)),ven=c0(P.ven)/100,arq=c0(P.arq)/100,
+  im=Math.pow(1+sel,1/12)-1,entIn=c0(P.ent);
  let entR=entIn;const over=entIn>V&&V>0;if(n<=0||entR>V)entR=V;
  const ef=V?entR/V:1,ps=1-ef,af=afac(im,n),parc=V*ps,finR=ps*(1-af),carR=ps*car,t0=imp+ven+arq,dR=t0+carR+finR;
+ const dImp=V*imp,dCar=V*carR,dFin=V*finR,dVen=V*ven,dArq=V*arq,net=V-dImp-dCar-dFin-dVen-dArq,mg=net-CMV-CS;
+ const keepPct=P.keep==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(c0(P.altE),100)/100;
+ const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
+ return{V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
+function renderMargin(){
+ const rows=S.rows||[];
+ const{V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}=marginCore(rows,{imp:$('#mImp').value,car:$('#mCar').value,sel:$('#mSel').value,ent:$('#mEnt').value,par:$('#mPar').value,ven:$('#mVen').value,arq:$('#mArq').value,altE:$('#mAltE').value,keep:$('#mKeep').value});
  $('#mSelM').textContent='Selic de '+(sel*100).toFixed(2).replace('.',',')+'% ao ano equivale a '+(im*100).toFixed(3).replace('.',',')+'% ao mês.'+(n>0?' Valor presente das '+n+' parcelas = '+pctf(af)+' do valor parcelado.':'');
  $('#mCond').textContent=V?(n>0&&parc>0.004?'Proposta: entrada de '+brl(entR)+' à vista + '+brl(parc)+' em '+n+'x de '+brl(parc/n)+' no cartão.':'Proposta: pagamento todo à vista.'):'';
- const dImp=V*imp,dCar=V*carR,dFin=V*finR,dVen=V*ven,dArq=V*arq,net=V-dImp-dCar-dFin-dVen-dArq,mg=net-CMV-CS,pv=x=>V?pctf(x/V):'—';
+ const pv=x=>V?pctf(x/V):'—';
  const L=(t,v,b,c)=>`<tr${b?' style="font-weight:600"':''}><td>${t}</td><td${c?` class="${c}"`:''}>${brl(v)}</td><td${c?` class="${c}"`:''}>${pv(v)}</td></tr>`;
  $('#mDre').innerHTML=L('Valor da venda (produtos e serviços)',V,1)+L('(−) Impostos da NF ('+pctf(imp)+')',-dImp)+L('(−) Taxa de cartão ('+pctf(car)+' sobre '+brl(parc)+' parcelados)',-dCar)+
   L('(−) Custo do parcelamento'+(n>0&&parc>0.004?' ('+n+'x, Selic '+(sel*100).toFixed(2).replace('.',',')+'% a.a.)':' (à vista)'),-dFin)+L('(−) Comissão do vendedor ('+pctf(ven)+')',-dVen)+L('(−) Comissão do arquiteto ('+pctf(arq)+')',-dArq)+
@@ -1032,8 +1040,6 @@ function renderMargin(){
   `<tr><td>Margem sobre a receita líquida</td><td></td><td>${net?pctf(mg/net):'—'}</td></tr>`;
  $('#mWarn').textContent=(over?'A entrada é maior que a venda; considerei pagamento todo à vista. ':'')+(miss.size?'Atenção: '+miss.size+' item(ns) com preço de venda e sem custo na planilha ('+[...miss].slice(0,4).join('; ')+(miss.size>4?'…':'')+'). A margem fica superestimada.':'');
  // alternativas com a mesma margem
- const keepPct=$('#mKeep').value==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(pcv('#mAltE'),100)/100;
- const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
  const rowAlt=(lbl,e,nn)=>{const P=priceFor(e,nn);if(P===null)return `<tr><td>${lbl}</td><td colspan="4" class="mut">inviável com estas premissas</td></tr>`;
   const d=P-V,ent=nn>0?e*P:P,par=nn>0?P*(1-e)/nn:0;
   return `<tr><td>${lbl}</td><td>${brl(P)}</td><td>${d<0?'−':'+'}${brl(Math.abs(d))} (${d<0?'−':'+'}${pctf(Math.abs(V?d/V:0))})</td><td>${brl(ent)}</td><td>${nn>0?brl(par):'—'}</td></tr>`};
@@ -1078,22 +1084,28 @@ function renderMargin(){
  $('#admIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#admOk').click()});
  setLock(true)})();
 renderMargin();
-function renderPurch(){
- const ap=$('#pApr').checked,tb=$('#pTb');if(ap&&!$('#pDt').value)$('#pDt').value=new Date().toISOString().slice(0,10);
- const g={};(S.rows||[]).forEach(r=>{const p=r.p;if(r.pg||r.prj||/^serv/i.test(p.un)||!(p.prod>0||p.cp>0))return;const k=p.i,x=g[k]=g[k]||{p,q:0};x.q+=r.q});
- const L=Object.values(g);
- if(!ap){tb.innerHTML='';$('#pMsg').textContent=L.length?'Marque “Orçamento aprovado pelo cliente” para gerar o pedido de compras ('+L.length+' produtos no orçamento).':'Nenhum produto no orçamento.';return}
- if(!L.length){tb.innerHTML='';$('#pMsg').textContent='Nenhum produto no orçamento.';return}
- const byF=$('#pGr').value==='f',A={};
+/* Núcleo do pedido de compras (sem tela): produtos do orçamento → grupos fornecedor/estágio com custo */
+function purchList(rows){const g={};(rows||[]).forEach(r=>{const p=r.p;if(r.pg||r.prj||/^serv/i.test(p.un)||!(p.prod>0||p.cp>0))return;const k=p.i,x=g[k]=g[k]||{p,q:0};x.q+=r.q});return Object.values(g)}
+function purchCore(L,byF){const A={};
  L.forEach(x=>{const a=byF?x.p.fo:x.p.es,b=byF?x.p.es:x.p.fo;((A[a]=A[a]||{})[b]=A[a][b]||[]).push(x)});
  const ka=Object.keys(A).sort((a,b)=>byF?a.localeCompare(b):estIdx(a)-estIdx(b)||a.localeCompare(b));
- let h='',G=0,n=0;const cs=x=>x.q*x.p.cp,sum=a=>a.reduce((s,x)=>s+cs(x),0);
- ka.forEach(a=>{const kb=Object.keys(A[a]).sort((x,y)=>byF?estIdx(x)-estIdx(y)||x.localeCompare(y):x.localeCompare(y));
+ let G=0,n=0;const cs=x=>x.q*x.p.cp,sum=a=>a.reduce((s,x)=>s+cs(x),0);
+ const groups=ka.map(a=>{const kb=Object.keys(A[a]).sort((x,y)=>byF?estIdx(x)-estIdx(y)||x.localeCompare(y):x.localeCompare(y));
   const ta=kb.reduce((s,b)=>s+sum(A[a][b]),0);G+=ta;
-  h+=`<tr class="g"><td colspan="3">${byF?'Fornecedor: ':'Estágio da obra: '}${esc(a)}</td><td colspan="2">${brl(ta)}</td></tr>`;
-  kb.forEach(b=>{const it=A[a][b].sort((x,y)=>x.p.marca.localeCompare(y.p.marca)||x.p.modelo.localeCompare(y.p.modelo));
-   h+=`<tr class="g2"><td colspan="3">${byF?'Estágio: ':'Fornecedor: '}${esc(b)}</td><td colspan="2">${brl(sum(it))}</td></tr>`;
-   it.forEach(x=>{n+=x.q;h+=`<tr><td>${esc(x.p.marca)} ${esc(x.p.modelo)}<div class="mut">${esc(x.p.desc)}</div></td><td>${+x.q.toFixed(2)} ${esc(x.p.un)}</td><td>${brl(x.p.cp)}</td><td>${brl(cs(x))}</td><td></td></tr>`})})});
+  const subs=kb.map(b=>{const it=A[a][b].sort((x,y)=>x.p.marca.localeCompare(y.p.marca)||x.p.modelo.localeCompare(y.p.modelo));it.forEach(x=>{n+=x.q});return{b,total:sum(it),items:it.map(x=>({p:x.p,q:x.q,custo:cs(x)}))}});
+  return{a,total:ta,subs}});
+ return{groups,G,n}}
+function renderPurch(){
+ const ap=$('#pApr').checked,tb=$('#pTb');if(ap&&!$('#pDt').value)$('#pDt').value=new Date().toISOString().slice(0,10);
+ const L=purchList(S.rows);
+ if(!ap){tb.innerHTML='';$('#pMsg').textContent=L.length?'Marque “Orçamento aprovado pelo cliente” para gerar o pedido de compras ('+L.length+' produtos no orçamento).':'Nenhum produto no orçamento.';return}
+ if(!L.length){tb.innerHTML='';$('#pMsg').textContent='Nenhum produto no orçamento.';return}
+ const byF=$('#pGr').value==='f',{groups,G}=purchCore(L,byF);let h='';
+ groups.forEach(g=>{
+  h+=`<tr class="g"><td colspan="3">${byF?'Fornecedor: ':'Estágio da obra: '}${esc(g.a)}</td><td colspan="2">${brl(g.total)}</td></tr>`;
+  g.subs.forEach(sb=>{
+   h+=`<tr class="g2"><td colspan="3">${byF?'Estágio: ':'Fornecedor: '}${esc(sb.b)}</td><td colspan="2">${brl(sb.total)}</td></tr>`;
+   sb.items.forEach(x=>{h+=`<tr><td>${esc(x.p.marca)} ${esc(x.p.modelo)}<div class="mut">${esc(x.p.desc)}</div></td><td>${+x.q.toFixed(2)} ${esc(x.p.un)}</td><td>${brl(x.p.cp)}</td><td>${brl(x.custo)}</td><td></td></tr>`})})});
  tb.innerHTML='<thead><tr><th>Produto</th><th>Qtd</th><th>Custo unit.</th><th>Custo total</th><th></th></tr></thead><tbody>'+h+`<tr class="g"><td colspan="3">Total do pedido de compras</td><td colspan="2">${brl(G)}</td></tr></tbody>`;
  const d=$('#pDt').value.split('-').reverse().join('/');$('#pMsg').textContent='Aprovado em '+d+(($('#cli')&&$('#cli').value)?' · Cliente: '+$('#cli').value:'')+' · '+L.length+' produtos.'}
 ['pApr','pDt','pGr'].forEach(id=>{$('#'+id).addEventListener('change',renderPurch)});
@@ -1254,9 +1266,7 @@ $('#pjUp').onclick=()=>{
 /* ===== Comparativo com a versão anterior ===== */
 const cmpKeyOf=r=>[r.d||'',sysLbl(r.sys),r.p.marca,r.p.modelo,r.amb||'',r.ig?'i':r.pg?'g':r.link?'c':'n'].join('|');
 function cmpMap(rows){const m={};rows.forEach(r=>{const p=r.p,k=cmpKeyOf(r),x=m[k]=m[k]||{k,d:r.d||'',sys:sysLbl(r.sys),lbl:p.marca+' '+p.modelo,marca:p.marca,modelo:p.modelo,desc:p.desc||'',amb:r.amb||'',kind:r.ig?'inst':r.pg?'prog':r.link?'cabo':'item',un:p.un,q:0,v:0,cost:0};x.q+=r.q;x.v+=(r.va||0)+(r.b||0)+r.c;x.cost+=(r.cm||0)+(r.ci||0)+r.cg});return m}
-function cmpDR(){let V=0;(S.rows||[]).forEach(r=>{V+=(r.va||0)+(r.b||0)+r.c});
- const imp=pcv('#mImp')/100,car=pcv('#mCar')/100,sel=pcv('#mSel')/100,n=Math.floor(pcv('#mPar')),ven=pcv('#mVen')/100,arq=pcv('#mArq')/100,im=Math.pow(1+sel,1/12)-1;let entR=pcv('#mEnt');if(n<=0||entR>V)entR=V;
- const ef=V?entR/V:1,ps=1-ef,af=afac(im,n);return imp+ven+arq+ps*car+ps*(1-af)}
+function cmpDR(){return marginCore(S.rows||[],{imp:$('#mImp').value,car:$('#mCar').value,sel:$('#mSel').value,ent:$('#mEnt').value,par:$('#mPar').value,ven:$('#mVen').value,arq:$('#mArq').value,altE:$('#mAltE').value,keep:$('#mKeep').value}).dR}
 function cmpDiff(){const A=S.cmp.rows,B=cmpMap(S.rows||[]),eq=(a,b)=>Math.abs(a-b)<.005,out=[];
  new Set(Object.keys(A).concat(Object.keys(B))).forEach(k=>{const a=A[k],b=B[k];out.push({k,a,b,ref:b||a,st:!a?'ins':!b?'rem':(eq(a.q,b.q)&&eq(a.v,b.v)&&eq(a.cost,b.cost))?'same':'chg'})});
  return out.sort((x,y)=>(O[x.ref.d]??3)-(O[y.ref.d]??3)||x.ref.sys.localeCompare(y.ref.sys)||x.ref.amb.localeCompare(y.ref.amb)||x.ref.lbl.localeCompare(y.ref.lbl))}
