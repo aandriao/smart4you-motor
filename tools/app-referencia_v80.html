@@ -314,19 +314,23 @@ const V={cv:{c:cv,w:cv.parentElement,z:1}};let pop=null,pc=null,PV=null;
 try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}
 const say=(id,t)=>{$(id).textContent=t;if(id==='#hn'&&pop&&!pop.closed){const h=pop.document.getElementById('h');if(h)h.textContent=t}};
 
+/* Leitura da biblioteca (linhas da aba “Biblioteca” → produtos); pura, sem tela */
+function parseLib(rows,hdr0){
+ const hdr=(hdr0||[]).map(h=>String(h==null?'':h).replace(/\s+/g,' ').trim()),nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
+  fkey=hdr.find(h=>/fornecedor\s*(de|do)?\s*produto/.test(nz(h)))||hdr[14]||'Fornecedor';
+ const lib=rows.map(r=>{const o={};for(const k in r)o[String(k).replace(/\s+/g,' ').trim()]=r[k];return o})
+  .filter(o=>o.Modelo&&o.Marca).map((o,i)=>({i,marca:String(o.Marca).trim(),modelo:String(o.Modelo).trim(),desc:String(o['Descrição']||'').trim(),
+   un:String(o.Unidade||'peça').trim(),sis:String(o.Sistema||'Outros').trim().replace(/^Audio$/,'Áudio'),
+   prod:num(o['Preço Produto']),inst:num(o['Preço Instalção 2026']),prog:num(o['Preço Programação 2026']),
+   cp:num(o['Preço Custo']),ci:num(o['Custo Instalação (2026)']),cg:num(o['Custo Programação (2026)']),fo:fornNorm(o[fkey]),es:estNorm(o['Estagio da Obra'])}));
+ lib.forEach(p=>{p.cat=/condi[ci]*onador de energia|filtro de linha/i.test((p.modelo||'')+' '+(p.desc||''))?'el':catOf(p.sis);p.sym=symOf(p)});
+ return lib}
 $('#fx').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{
   const wb=XLSX.read(await f.arrayBuffer(),{sheets:'Biblioteca'});const ws=wb.Sheets['Biblioteca'];
   if(!ws){say('#m1','Aba “Biblioteca” não encontrada neste arquivo.');return}
-  const hdr=(XLSX.utils.sheet_to_json(ws,{header:1,defval:null})[0]||[]).map(h=>String(h==null?'':h).replace(/\s+/g,' ').trim()),nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
-   fkey=hdr.find(h=>/fornecedor\s*(de|do)?\s*produto/.test(nz(h)))||hdr[14]||'Fornecedor';
-  S.oldLib=S.lib;S.lib=XLSX.utils.sheet_to_json(ws,{defval:null}).map(r=>{const o={};for(const k in r)o[String(k).replace(/\s+/g,' ').trim()]=r[k];return o})
-   .filter(o=>o.Modelo&&o.Marca).map((o,i)=>({i,marca:String(o.Marca).trim(),modelo:String(o.Modelo).trim(),desc:String(o['Descrição']||'').trim(),
-    un:String(o.Unidade||'peça').trim(),sis:String(o.Sistema||'Outros').trim().replace(/^Audio$/,'Áudio'),
-    prod:num(o['Preço Produto']),inst:num(o['Preço Instalção 2026']),prog:num(o['Preço Programação 2026']),
-    cp:num(o['Preço Custo']),ci:num(o['Custo Instalação (2026)']),cg:num(o['Custo Programação (2026)']),fo:fornNorm(o[fkey]),es:estNorm(o['Estagio da Obra'])}));
-  S.lib.forEach(p=>{p.cat=/condi[ci]*onador de energia|filtro de linha/i.test((p.modelo||'')+' '+(p.desc||''))?'el':catOf(p.sis);p.sym=symOf(p)});fillSys();fillCab();
+  S.oldLib=S.lib;S.lib=parseLib(XLSX.utils.sheet_to_json(ws,{defval:null}),(XLSX.utils.sheet_to_json(ws,{header:1,defval:null})[0]||[]));fillSys();fillCab();
   say('#m1',S.lib.length+' produtos e serviços carregados.');list();bud();
  }catch(err){say('#m1','Não foi possível ler a planilha: '+err.message)}
 };

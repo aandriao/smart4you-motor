@@ -1,6 +1,7 @@
 // GERADO por extract.js a partir de orcamento-croqui.html — não editar à mão.
 export function createMotor(S){
 const $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:''}};
+const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CC={av:'#1f5fbf',au:'#7c3aed',ti:'#d9480f',el:'#2f855a','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
 /* ===== Projeto executivo (cálculo do projeto, como na planilha “Cálculo do Projeto (1o Aqui)”) ===== */
@@ -32,6 +33,10 @@ function xLen(a,pa,b,pb,wp,man){
  const A=ha?dm(a,ha)/sa:0,B=(hb?(wp?dm(hb,wp.pt)+dm(wp.pt,b):dm(hb,b)):(wp?dm(wp.pt,b):0))/sb;
  return{len:A+B,miss}}
 const CATS={av:'Áudio e Vídeo',au:'Automação',ti:'TI / Câmeras',el:'Elétrica'},O={av:0,au:1,ti:2,el:3};
+const catOf=s=>{s=s.toLowerCase();if(/c[âa]mera|cabeam|^ti$|infra/.test(s))return'ti';if(/^[aá]udio|^v[ií]deo|suporte|mobili|acess/.test(s))return'av';if(/^el[ée]trica/.test(s))return'el';if(/controle|automa|trilho|el[ée]trica/.test(s))return'au';return''};
+const SYMR=[['sup',/suporte|pedestal|backbox|flap|bracket/],['cam',/c[âa]mera|camera|cftv/],['nvr',/\bnvr\b|\bdvr\b|gravador/],['keypad',/keypad|pulsador|kpul|teclas/],['sensor',/sensor/],['mod',/m[óo]dulo|dimmer|driver|gateway|\bhub\b|central de automa/],['wifi',/wi-?fi|access point|antena|\bap\b/],['switch',/switch|roteador|router/],['rack',/\brack\b/],['proj',/projetor/],['media',/apple tv|streaming|streamer/],['tv',/\btv\b|televis/],['sub',/subwoofer|\bsub\b/],['central',/caixa central|central de embutir/],['emb',/embutir|embutid|in-wall|forro|\bteto\b/],['sob',/sobrepor|outdoor|pendente/],['recv',/receiver|amplific|pr[ée]-?amp|processador|\bavr\b/],['media',/matriz|matrix|apple tv|player|streaming|streamer|\bdac\b|downmixer|extrator/],['tela',/retr[áa]til|multiformato|tensionad|tela de proje|proje[çc][ãa]o/],['persiana',/persiana|cortina|trilho|motor/],['ponto',/ponto de|rj-?45|keystone|expansor/],['book',/caixa|bookshelf|torre|standmount/]];
+const keyN=p=>{const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase(),m=/(\d{1,2})\s*(?:teclas|botões|botoes|bot[ãa]o|acionamentos)/.exec(t)||/kpuls?\s*-?\s*(\d{1,2})/.exec(t)||/(?:keypad|pulsador)[^\d]{0,14}(\d{1,2})\b/.exec(t);return m?+m[1]:0};
+const symOf=p=>{const t=(p.modelo+' '+p.desc).toLowerCase();for(const[k,r]of SYMR)if(r.test(t)){if(k==='keypad'){const n=keyN(p);return /pul[sz]?ador|kpul/.test(t)?(n>=1&&n<=6?'pul'+n:'pul'):(n>=2&&n<=12?'kp'+n:'keypad')}return k==='sup'?'gen':k}return'gen'};
 function sym(g,t,x,y,k,c,sc){
  g.save();g.translate(x,y);const u=(sc||1.1)*k;g.scale(u,u);g.lineJoin='round';g.lineCap='round';
  g.beginPath();if(g.roundRect)g.roundRect(-12,-12,24,24,5);else g.rect(-12,-12,24,24);g.fillStyle='#fff';g.fill();g.strokeStyle=c;g.lineWidth=2;g.stroke();
@@ -63,6 +68,17 @@ function sym(g,t,x,y,k,c,sc){
   default:g.beginPath();g.moveTo(0,-7);g.lineTo(7,0);g.lineTo(0,7);g.lineTo(-7,0);g.closePath();g.stroke();C(0,0,1.5,1)}
  g.restore()}
 const isM=p=>['m','mt','mts','metro','metros'].includes(p.un.toLowerCase());
+/* Leitura da biblioteca (linhas da aba “Biblioteca” → produtos); pura, sem tela */
+function parseLib(rows,hdr0){
+ const hdr=(hdr0||[]).map(h=>String(h==null?'':h).replace(/\s+/g,' ').trim()),nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
+  fkey=hdr.find(h=>/fornecedor\s*(de|do)?\s*produto/.test(nz(h)))||hdr[14]||'Fornecedor';
+ const lib=rows.map(r=>{const o={};for(const k in r)o[String(k).replace(/\s+/g,' ').trim()]=r[k];return o})
+  .filter(o=>o.Modelo&&o.Marca).map((o,i)=>({i,marca:String(o.Marca).trim(),modelo:String(o.Modelo).trim(),desc:String(o['Descrição']||'').trim(),
+   un:String(o.Unidade||'peça').trim(),sis:String(o.Sistema||'Outros').trim().replace(/^Audio$/,'Áudio'),
+   prod:num(o['Preço Produto']),inst:num(o['Preço Instalção 2026']),prog:num(o['Preço Programação 2026']),
+   cp:num(o['Preço Custo']),ci:num(o['Custo Instalação (2026)']),cg:num(o['Custo Programação (2026)']),fo:fornNorm(o[fkey]),es:estNorm(o['Estagio da Obra'])}));
+ lib.forEach(p=>{p.cat=/condi[ci]*onador de energia|filtro de linha/i.test((p.modelo||'')+' '+(p.desc||''))?'el':catOf(p.sis);p.sym=symOf(p)});
+ return lib}
 const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3),uidOf=it=>it.uid||(it.uid=nuid()),
  isCab=c=>!!c.pts&&Array.isArray(c.pts),
  ownerOf=c=>c.ownWp?(S.wps.find(w=>w.id===c.ownWp)||null):c.own?(S.items.find(i=>i.uid===c.own&&!isCab(i))||null):c.ownHub?(S.hubs.find(h=>h.id===c.ownHub)||null):null,
@@ -72,6 +88,9 @@ const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).sli
 const wpFor=(amb,pav,disc)=>!amb||!disc?null:(S.wps||[]).find(w=>w.amb===amb&&w.disc===disc&&String(w.pav||'Térreo').toLowerCase()===String(pav||'Térreo').toLowerCase())||null,
  wpLen=(a,b,wp,man)=>{const d=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]);return wp?d(a,wp.pt)+d(wp.pt,b):d(a,b)},
  viaTx=r=>r&&r.via?' (inclui a passagem pelo ponto de chegada de '+esc(r.via.amb)+' · '+(CATS[r.via.disc]||r.via.disc)+')':'';
+const FM={},fornNorm=v=>{const t=String(v==null?'':v).replace(/\s+/g,' ').trim();if(!t)return 'Sem fornecedor';const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return FM[k]||(FM[k]=t)},
+ EST=['PROJETO','CABEAMENTO','I. GROSSA','I. FINA'],estNorm=v=>{const t=String(v==null?'':v).trim();if(!t)return 'Sem estágio';const k=t.replace(/[\s.]/g,'').toUpperCase();return k==='IFINA'?'I. FINA':k==='IGROSSA'?'I. GROSSA':k==='CABEAMENTO'?'CABEAMENTO':k==='PROJETO'?'PROJETO':t.toUpperCase()},
+ estIdx=e=>{const i=EST.indexOf(e);return i<0?99:i};
 const keepPg=d=>d==='au'||d==='ti';
 /* Núcleo do orçamento (sem tela): agrupa itens em linhas e calcula totais/subtotais */
 function budgetCore(AL){const g={};
@@ -226,4 +245,4 @@ function ipPlan(){const m={},warn=new Set();
 function sysOf(d){return S.sys.filter(x=>x.disc===d)}
 const DC={au:'#c00000',av:'#375623',ti:'#1f3864',el:'#7f6000','':'#7f7f7f'},MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
  dlong=d=>d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),nq=q=>(+q).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-return{budgetCore,projCalc,projItem,computeLinks,linkItems}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib}}
