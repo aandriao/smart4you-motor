@@ -1,0 +1,2 @@
+{"name":"smart4you-motor","version":"0.1.0","type":"module","private":true,
+ "scripts":{"extrair":"node tools/extract.cjs tools/app-referencia_v79.html '[\"budgetCore\",\"projCalc\",\"projItem\",\"computeLinks\",\"linkItems\"]' src/motor.generated.mjs","teste":"node tests/equivalencia-orcamento.cjs && node tests/equivalencia-cabeamento.cjs"}}

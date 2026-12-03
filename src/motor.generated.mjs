@@ -1,0 +1,229 @@
+// GERADO por extract.js a partir de orcamento-croqui.html — não editar à mão.
+export function createMotor(S){
+const $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:''}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CC={av:'#1f5fbf',au:'#7c3aed',ti:'#d9480f',el:'#2f855a','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
+/* ===== Projeto executivo (cálculo do projeto, como na planilha “Cálculo do Projeto (1o Aqui)”) ===== */
+const PJN=[['ht','Home Theater'],['htp','Home Theater Projetor'],['som','Som Ambiente'],['luz','Automação Iluminação'],['per','Automação Persianas'],['ar','Automação Ar Condicionado'],['tv','Automação TV'],['bom','Bomba Piscina']],
+ PJT=[100,150,200,300,400],PJTL=['Até 100 m²','Até 150 m²','Até 200 m²','Até 300 m²','Até 400 m²','Acima de 400 m²'],
+ PJD=()=>({on:true,area:150,rooms:[],rede:false,pabx:false,cam:false,mk:1.3,min:1100,pr:{ht:781.25,htp:1250,som:62.5,luz:78.125,per:46.875,ar:15.625,tv:46.875,bom:125},tier:{rede:[770,900,1025,1380,2015,2780],pabx:[400,520,630,775,950,1350],cam:[400,520,630,775,950,1350]}}),
+ PJRM=["Hall Social", "Hall Entrada", "Galeria", "Gazebo", "Living", "Lareira", "Home Theater", "Escritório", "Louceiro", "Biblioteca", "Brinquedoteca", "Adega", "Sala de Jantar", "Sala de Almoço", "Sala Intima", "Copa", "Bar", "Lavabo", "Varanda", "Churrasqueira", "Chapelaria", "Piscina", "SPA", "Sauna", "Academia", "Sala de Jogos", "Jardim Fundos", "Jardim Frente", "Jardim Lateral", "Cozinha", "Lavanderia", "Despensa", "Sala Academia", "Hall Intimo", "Corredor/Circulação Intimo", "Corredor/Circulação Serviço", "Suíte Master", "Closet", "Closet Sr", "Closet Sra", "Banho Suíte Master", "Banho Suíte Master Sr", "Banho Suíte Master Sra", "Terraço Master", "SPA Master", "Suíte 1", "Closet Suíte 1", "Banho Suíte 1", "Suíte 2", "Closet 2", "Banho Suíte 2", "Suíte 3", "Closet 3", "Banho Suíte 3", "Suíte 4", "Closet 4", "Banho Suíte 4", "Suíte 5", "Closet 5", "Banho Suíte 5"];
+const pjTier=a=>{const i=PJT.findIndex(x=>a<=x);return i<0?5:i};
+function projCalc(){const P=S.proj,cnt={};PJN.forEach(([k])=>{cnt[k]=P.rooms.reduce((a,r)=>a+(!r.na&&r.f&&r.f[k]?1:0),0)});
+ const sub=PJN.reduce((a,[k])=>a+cnt[k]*(+P.pr[k]||0),0),val=sub*(+P.mk||0),ti=pjTier(+P.area||0),t=k=>P[k]?(+P.tier[k][ti]||0):0,rede=t('rede'),pabx=t('pabx'),cam=t('cam'),raw=val+rede+pabx+cam;
+ return{cnt,sub,val,ti,rede,pabx,cam,raw,total:raw>0?Math.max(raw,+P.min||0):0}}
+const pjLib=()=>S.lib.find(p=>/projeto t[ée]cnico/i.test(p.modelo||'')&&/smart4you/i.test(p.marca||''));
+function projItem(){const P=S.proj,lp=pjLib();if(!P.on||!lp||S.sup.has('||'+lp.i+'|prj'))return null;const c=projCalc();if(!(c.total>0))return null;
+ const p=Object.assign({},lp,{prod:+c.total.toFixed(2),cp:+(c.total/3).toFixed(2),inst:0,prog:0,ci:0,cg:0,desc:'Projeto técnico — '+P.rooms.filter(r=>!r.na).length+' ambiente(s)'});
+ return{p,qty:1,link:true,prj:true,disc:'',sys:null,amb:'Projeto executivo',sub:'prj',inst:false,prog:false}}
+const pk=n=>String(n||'Térreo').toLowerCase().trim(),pavKey=n=>Object.keys(S.pavs).find(x=>pk(x)===pk(n)),pavRec=n=>{const k=pavKey(n);return k?S.pavs[k]:null},
+ plOf=n=>{const r=pavRec(n);return r&&S.plans[r.pl]?r.pl:0},pxOf=n=>S.plans[plOf(n)].pxm||0,
+ lvlOf=n=>{const k=pavKey(n);if(!k)return 0;const r=S.pavs[k];return r.lvl!==null&&r.lvl!==undefined&&r.lvl!==''&&!isNaN(+r.lvl)?+r.lvl:Object.keys(S.pavs).indexOf(k)},
+ lvlD=(a,b)=>pk(a)===pk(b)?0:Math.max(1,Math.abs(lvlOf(a)-lvlOf(b))),
+ plIt=it=>it.pts?(it.pl||0):plOf(it.pav),inPl=it=>(it.pt||it.pts)?plIt(it)===S.pi:true;
+function xLen(a,pa,b,pb,wp,man){
+ const dm=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]),sa=pxOf(pa),sb=pxOf(pb),miss=[];
+ if(!sa||!sb)return{err:'Calibre a escala da planta “'+S.plans[plOf(!sa?pa:pb)].label+'” para calcular o cabo.',miss};
+ if(pk(pa)===pk(pb))return{len:wpLen(a,b,wp,man)/sa,miss};
+ const ra=pavRec(pa),rb=pavRec(pb),ha=ra&&ra.shaft,hb=rb&&rb.shaft;
+ if(!ha)miss.push('Defina a prumada do pavimento “'+pa+'” (seção 2) para calcular o cabo entre pavimentos.');
+ if(!hb&&pk(pa)!==pk(pb))miss.push('Defina a prumada do pavimento “'+pb+'” (seção 2) para calcular o cabo entre pavimentos.');
+ if(plOf(pa)===plOf(pb)&&(!ha||!hb))return{len:wpLen(a,b,wp,man)/sa,miss};
+ const A=ha?dm(a,ha)/sa:0,B=(hb?(wp?dm(hb,wp.pt)+dm(wp.pt,b):dm(hb,b)):(wp?dm(wp.pt,b):0))/sb;
+ return{len:A+B,miss}}
+const CATS={av:'Áudio e Vídeo',au:'Automação',ti:'TI / Câmeras',el:'Elétrica'},O={av:0,au:1,ti:2,el:3};
+function sym(g,t,x,y,k,c,sc){
+ g.save();g.translate(x,y);const u=(sc||1.1)*k;g.scale(u,u);g.lineJoin='round';g.lineCap='round';
+ g.beginPath();if(g.roundRect)g.roundRect(-12,-12,24,24,5);else g.rect(-12,-12,24,24);g.fillStyle='#fff';g.fill();g.strokeStyle=c;g.lineWidth=2;g.stroke();
+ g.lineWidth=1.5;g.strokeStyle=c;g.fillStyle=c;
+ const R=(a,b,w,h)=>g.strokeRect(a,b,w,h),C=(a,b,r,f)=>{g.beginPath();g.arc(a,b,r,0,7);f?g.fill():g.stroke()},Ln=(a,b,e,d)=>{g.beginPath();g.moveTo(a,b);g.lineTo(e,d);g.stroke()};
+ switch(/^pul\d$/.test(t)?'pul':/^kp\d+$/.test(t)?'kpn':t){
+  case'pul':{const n=+t.slice(3)||2,h=14/n;R(-5,-9,10,18);for(let i=0;i<n;i++)g.fillRect(-3.2,-7+i*h+.7,6.4,h-1.4);break}
+  case'kpn':{const n=+t.slice(2),cl=n<=2?1:2,rw=Math.ceil(n/cl),cw=10/cl,ch=15/rw,r=Math.min(cw/2-.6,ch/2-.5,2.3);R(-6,-9,12,18);for(let i=0;i<n;i++)C(-5+cw*(i%cl)+cw/2,-7.5+ch*Math.floor(i/cl)+ch/2,r,1);break}
+  case'emb':C(0,0,7.5);C(0,0,3.2);break;
+  case'sob':R(-6,-8.5,12,17);C(0,3,3.6);C(0,-4.5,1.6,1);break;
+  case'book':R(-5,-8.5,10,17);C(0,-3.8,1.7,1);C(0,3.2,3.2);break;
+  case'central':R(-9.5,-4.5,19,9);C(-4.6,0,2.6);C(4.6,0,2.6);break;
+  case'sub':R(-7.5,-7.5,15,15);C(0,0,4.8);C(0,0,1.5,1);break;
+  case'wifi':C(0,6,1.6,1);for(const r of[4,7.5,11]){g.beginPath();g.arc(0,6,r,-2.356,-.785);g.stroke()}break;
+  case'recv':R(-10,-5,20,10);C(-6.2,0,2);C(6.2,0,2);R(-2.5,-2,5,4);break;
+  case'media':R(-9,-6,18,12);g.beginPath();g.moveTo(-2.5,-3.5);g.lineTo(4,0);g.lineTo(-2.5,3.5);g.closePath();g.fill();break;
+  case'proj':R(-9.5,-4,19,8);C(3.5,0,2.8);Ln(-7,-4,-7,-6.5);Ln(7,-4,7,-6.5);break;
+  case'tela':g.lineWidth=2.6;Ln(-10,-8,10,-8);g.lineWidth=1.5;R(-9,-6.5,18,12);Ln(-3,3,3,-3);break;
+  case'tv':R(-9.5,-7,19,12);Ln(0,5,0,8.5);Ln(-4.5,8.5,4.5,8.5);break;
+  case'cam':g.beginPath();g.arc(0,3,8,Math.PI,0);g.closePath();g.stroke();C(0,-0.5,2.4,1);break;
+  case'nvr':R(-9.5,-6.5,19,13);Ln(-9.5,-2,9.5,-2);Ln(-6.5,2.5,0,2.5);C(6,2.5,1.3,1);break;
+  case'keypad':R(-6,-9,12,18);for(let i=0;i<3;i++)for(let j=0;j<2;j++)C(-2.6+5.2*j,-4.8+4.8*i,1.3,1);break;
+  case'sensor':C(0,0,2.6,1);for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;Ln(Math.cos(a)*5.2,Math.sin(a)*5.2,Math.cos(a)*9,Math.sin(a)*9)}break;
+  case'rack':R(-6,-9.5,12,19);Ln(-6,-4.5,6,-4.5);Ln(-6,0,6,0);Ln(-6,4.5,6,4.5);break;
+  case'switch':R(-10,-4.5,20,9);for(let i=0;i<4;i++)g.fillRect(-8+4.7*i,-1.5,3,3);break;
+  case'mod':R(-8.5,-6,17,12);Ln(1.5,-4,-2,0.5);Ln(-2,0.5,2,0.5);Ln(2,0.5,-1.5,4.5);break;
+  case'persiana':Ln(-9,-8,9,-8);Ln(-8,-4,8,-4);Ln(-8,0,8,0);Ln(-8,4,8,4);Ln(-6,8,6,8);break;
+  case'ponto':R(-7,-6.5,14,13);g.fillRect(-3,-6.5,6,3.5);C(-3,2,1.2,1);C(3,2,1.2,1);break;
+  default:g.beginPath();g.moveTo(0,-7);g.lineTo(7,0);g.lineTo(0,7);g.lineTo(-7,0);g.closePath();g.stroke();C(0,0,1.5,1)}
+ g.restore()}
+const isM=p=>['m','mt','mts','metro','metros'].includes(p.un.toLowerCase());
+const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3),uidOf=it=>it.uid||(it.uid=nuid()),
+ isCab=c=>!!c.pts&&Array.isArray(c.pts),
+ ownerOf=c=>c.ownWp?(S.wps.find(w=>w.id===c.ownWp)||null):c.own?(S.items.find(i=>i.uid===c.own&&!isCab(i))||null):c.ownHub?(S.hubs.find(h=>h.id===c.ownHub)||null):null,
+ orph=c=>isCab(c)&&!!(c.own||c.ownHub||c.ownWp)&&!ownerOf(c),
+ ownAmb=o=>!o?'':o.wp?o.amb:o.type&&!o.p?hubName(o)+' · '+o.pav:(o.amb||o.pav||''),
+ ownTxt=o=>!o?'':o.wp?'ponto de chegada de '+o.amb+' ('+(CATS[o.disc]||o.disc)+')':o.type&&!o.p?hubName(o):o.p.marca+' '+o.p.modelo+(o.amb?' ('+o.amb+')':'');
+const wpFor=(amb,pav,disc)=>!amb||!disc?null:(S.wps||[]).find(w=>w.amb===amb&&w.disc===disc&&String(w.pav||'Térreo').toLowerCase()===String(pav||'Térreo').toLowerCase())||null,
+ wpLen=(a,b,wp,man)=>{const d=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]);return wp?d(a,wp.pt)+d(wp.pt,b):d(a,b)},
+ viaTx=r=>r&&r.via?' (inclui a passagem pelo ponto de chegada de '+esc(r.via.amb)+' · '+(CATS[r.via.disc]||r.via.disc)+')':'';
+const keepPg=d=>d==='au'||d==='ti';
+/* Núcleo do orçamento (sem tela): agrupa itens em linhas e calcula totais/subtotais */
+function budgetCore(AL){const g={};
+ AL.forEach(it=>{const d=catI(it),sv=S.sys.some(x=>x.id===it.sys)?it.sys:null,am=it.amb||'',k=d+'|'+(sv||'')+'|'+it.p.i+'|'+am+(it.link?'|L'+(it.sub||''):''),
+  x=g[k]=g[k]||{p:it.p,d,sys:sv,amb:am,sub:it.sub||'',q:0,qi:0,qg:0,n:0,a:new Set(),link:!!it.link,prj:!!it.prj};x.q+=it.qty;if(it.inst!==false)x.qi+=it.qty;if(it.prog!==false)x.qg+=it.qty;x.n++;if(it.amb)x.a.add(it.amb)});
+ const sidx=x=>x.sys==='prog'?10000:x.sys==='inst'?9998:x.sys?S.sys.findIndex(y=>y.id===x.sys):9999;
+ const base=Object.values(g),pgR=[];
+ base.forEach(r=>{const p=r.p;r.va=r.q*p.prod;r.b=r.qi*p.inst;r.cm=r.q*p.cp;r.ci=r.qi*p.ci;
+  if(keepPg(r.d)){r.c=r.qg*p.prog;r.cg=r.qg*p.cg;r.pgm=0}
+  else{r.c=0;r.cg=0;r.pgm=r.qg*p.prog;if(r.qg>0&&(p.prog>0||p.cg>0))pgR.push({p,d:'au',sys:'prog',amb:r.amb,pg:true,from:r.d,q:r.qg,qi:0,qg:r.qg,n:0,a:new Set(),va:0,b:0,cm:0,ci:0,c:r.qg*p.prog,cg:r.qg*p.cg})}});
+ const igR=[];base.forEach(r=>{if(r.link||!isIRD(r.p)||!(r.b>0||r.ci>0))return;const tg=/\bsplit\b|ar condicionado/.test(txt(r.p))?'au':'av';if(r.d===tg)return;igR.push({p:r.p,d:tg,sys:'inst',amb:r.amb,pg:true,ig:true,from:r.d,q:r.qi,qi:r.qi,qg:0,n:0,a:new Set(),va:0,b:r.b,cm:0,ci:r.ci,c:0,cg:0});r.b=0;r.ci=0});
+ const rows0=base.concat(pgR,igR).sort((a,b)=>(O[a.d]??3)-(O[b.d]??3)||sidx(a)-sidx(b)||(a.amb===''?1:0)-(b.amb===''?1:0)||a.amb.localeCompare(b.amb)||a.p.sis.localeCompare(b.p.sis)||a.p.modelo.localeCompare(b.p.modelo));
+ const T={p:0,i:0,g:0,c:0},SD={},SS={},SA={};
+ rows0.forEach(r=>{const a=r.va||0,b=r.b||0,c=r.c,ks=r.d+'|'+(r.sys||'');
+  T.p+=a;T.i+=b;T.g+=c;T.c+=(r.cm||0)+(r.ci||0)+r.cg;
+  for(const[o,k]of[[SD,r.d],[SS,ks],[SA,ks+'|'+r.amb]]){const x=o[k]=o[k]||{p:0,i:0,g:0};x.p+=a;x.i+=b;x.g+=c}});
+ return{rows:rows0,T,SD,SS,SA}}
+const HT={QA:{n:'Quadro de automação',c:'au'},CAV:{n:'Central de áudio e vídeo',c:'av'},CTI:{n:'Central de TI',c:'ti'}};
+const visH=h=>(!S.cat||HT[h.type].c===S.cat)&&plOf(h.pav)===S.pi,hubName=h=>h.label||h.type+'-'+h.n,txt=p=>(p.modelo+' '+p.desc).toLowerCase();
+const NET_INC=/receiver|multi-?room|mutiroom|multi-?zona|multizona|apple tv|stream|dvd|blu-?ray|video ?game|videogame|playstation|xbox|c[âa]mera|camera|\btv\b|televis/,
+ NET_EXC=/suporte|pedestal|backbox|flap|lift|bracket|cabo|conversor|controle|antena|decoder|extensor|moldura|tela de|keypad|placa de parede|gravador|injetor|\bnvr\b|\bdvr\b|amplificador para tv/;
+const isNet=p=>!isM(p)&&!isCam(p)&&NET_INC.test(txt(p))&&!NET_EXC.test(txt(p));
+function nearCTI(ct,pt,pav){const k=pk(pav),same=ct.filter(c=>pk(c.pav)===k);let pool=same;if(!pool.length){let m=1e9;ct.forEach(c=>{m=Math.min(m,Math.abs(lvlOf(c.pav)-lvlOf(pav)))});pool=ct.filter(c=>Math.abs(lvlOf(c.pav)-lvlOf(pav))===m)}
+ let best=null,bd=1e18;pool.forEach(c=>{const d=plOf(c.pav)===plOf(pav)?Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1]):0;if(d<bd){bd=d;best=c}});return best}
+function computeLinks0(){
+ const out={L:[],warn:[]},qa=S.hubs.filter(h=>h.type==='QA').sort((x,y)=>lvlOf(x.pav)-lvlOf(y.pav)),ct=S.hubs.filter(h=>h.type==='CTI'),wset=new Set();
+ const qs={disc:'au',sys:+$('#qaSys').value||null},hubH=+$('#hubH').value||0,devH=+$('#devH').value||0,T=h=>({pt:h.pt,pav:h.pav,label:hubName(h),h:hubH});
+ const pairs=[];
+ if($('#qaTop').value==='mesh'){for(let i=0;i<qa.length;i++)for(let j=i+1;j<qa.length;j++)pairs.push([qa[i],T(qa[j]),2,'qq',['au'],qs,qa[j]])}
+ else for(let i=1;i<qa.length;i++)pairs.push([qa[i-1],T(qa[i]),2,'qq',['au'],qs,qa[i]]);
+ qa.forEach(q=>{if(q.ptn&&q.ptn!=='no')return;const c=nearCTI(ct,q.pt,q.pav);if(c)pairs.push([c,T(q),1,'cq',['au','ti'],qs,q]);else out.warn.push('Sem central de TI (CTI) para alimentar '+hubName(q)+'.')});
+ let noCTI=0;
+ S.items.forEach(it=>{if(!isNet(it.p))return;if(isAVN(it.p)&&(it.pt||it.hub))return;let tg,pt,pav;
+  if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);if(!h||h.type==='CTI')return;pt=h.pt;pav=h.pav;tg={pt,pav,label:hubName(h)+' · '+it.p.modelo,h:hubH}}
+  else if(it.pt){pt=it.pt;pav=it.pav||'Térreo';tg={pt,pav,label:it.p.modelo+' ('+pav+')',h:devH,wp:wpFor(it.amb,pav,'ti')}}
+  else return;
+  const c=nearCTI(ct,tg.wp?tg.wp.pt:pt,pav);if(!c){noCTI+=it.qty;return}
+  pairs.push([c,tg,it.qty,'dev',['ti',it.p.cat],{disc:catI(it),sys:it.sys||null},it])});
+ if(noCTI)out.warn.push('Sem central de TI (CTI) para alimentar '+noCTI+' aparelho(s) de rede (receivers, TVs, Apple TV, streamers, multizonas, DVDs, videogames, câmeras).');
+ {const kps=S.items.filter(i=>i.pt&&!i.hub&&isKP(i.p)),byP={};kps.forEach(i=>{(byP[pk(i.pav)]=byP[pk(i.pav)]||[]).push(i)});
+  Object.values(byP).forEach(g=>{if(g.length<2)return;const R0=ptRules(),H=R0.inI,pav=g[0].pav,q0=qa.length?nearCTI(qa,g[0].pt,pav):null,d=(x,y)=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1]);
+   let cur=g[0];if(q0&&plOf(q0.pav)===plOf(pav)){let bd=1e18;g.forEach(i=>{const e=d(i.pt,q0.pt);if(e<bd){bd=e;cur=i}})}
+   const left=g.filter(i=>i!==cur);while(left.length){let bi=0,bd=1e18;left.forEach((i,k)=>{const e=d(i.pt,cur.pt);if(e<bd){bd=e;bi=k}});const nx=left.splice(bi,1)[0];
+    pairs.push([{pt:cur.pt,pav:cur.pav,h:H},{pt:nx.pt,pav:nx.pav,label:nx.p.modelo,h:H},1,'kk',['au'],{disc:'au',sys:nx.sys||null},nx]);cur=nx}})}
+ if(!pairs.length)return out;
+ if(!S.plans.some(p=>p.pxm)){out.warn.push('Calibre a escala para medir os cabos entre centrais.');return out}
+ const cab=S.lib[+$('#cab6').value],cab5=S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''));
+ if(!cab){out.warn.push('Carregue a planilha e escolha o cabo CAT06 das interligações.');return out}
+ if((qa.length>1||pairs.some(x=>x[3]==='kk'))&&!cab5)out.warn.push('Cabo CAT05 não encontrado na planilha para interligar QAs e keypads.');
+ const pe=+$('#pe').value||0,fl=+$('#flH').value||0,teto=$('#via').value==='teto',man=$('#lkMode').value==='man',pd=(+$('#pd').value||0)/100,sb=+$('#sb').value||0;
+ pairs.forEach(([a,b,n,kind,cats,src,own])=>{
+  const RW=ptRules(),mn=kind==='kk'?true:man,X=xLen(a.pt,a.pav,b.pt,b.pav,b.wp,mn);if(X.err){wset.add(X.err);return}X.miss.forEach(m=>wset.add(m));const len=X.len,
+   vert=(teto?Math.max(pe-(a.h!==undefined?a.h:hubH),0)+Math.max(pe-b.h,0):Math.abs((a.h!==undefined?a.h:hubH)-b.h))+fl*lvlD(a.pav,b.pav)+(b.wp?2*Math.max(pe-RW.wpH,0):0),tot=len+vert+(b.wp?RW.wpS:0),per=Math.ceil(tot*(1+pd)+sb);
+  out.L.push({a,b,n,kind,cats,src,own,via:b.wp,len,vert,tot,per,qty:per*n,p:(kind==='qq'||kind==='kk')&&cab5?cab5:cab,man:mn,sub:kind==='kk'?'kk':undefined})});
+ wset.forEach(w=>out.warn.push(w));return out}
+const PTL='Cabeamento dos pontos de rede',WFL='Cabeamento das antenas Wi-Fi de parede',WTL='Cabeamento das antenas Wi-Fi de teto',CML='Cabeamento das câmeras',CMP='Pontos de rede das câmeras',AVL='Cabeamento dos aparelhos de áudio e vídeo',AVP='Pontos de rede dos aparelhos de áudio e vídeo',
+ isAVN=p=>isNet(p)&&/\btv\b|televis|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|stream|apple ?tv/.test(txt(p)),
+ isCam=p=>/c[aâ]mera/i.test(p.modelo||'')&&/cliente/i.test(p.marca||''),
+ isWF=p=>/wi-?fi ?parede/i.test((p.modelo||'')+' '+(p.desc||'')),isWT=p=>/wi-?fi ?teto/i.test((p.modelo||'')+' '+(p.desc||'')),
+ isPT=p=>isWF(p)||isWT(p)||isCam(p)||/ptcab|pt ?ti ?\d|ponto de cabeamento estruturado|smart4you ?pt/i.test((p.modelo||'')+' '+(p.desc||'')+' '+(p.marca||'')),
+ ptSys=p=>{const l=sysOf('ti'),x=(p&&isCam(p)?l.find(y=>/c[aâ]mera/i.test(y.name)):p&&(isWF(p)||isWT(p))?l.find(y=>/wi-?fi/i.test(y.name)):l.find(y=>/rede cabeada/i.test(y.name)))||l[0];return x?x.id:null};
+function ptRules(){const n=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v};return{pe:n('#ptPe',3),out:n('#ptOut',.3),in:n('#ptIn',1.1),inT:n('#ptInT',2.4),inC:n('#ptInC',2.4),inV:n('#ptInV',.3),outI:n('#ptOutI',1.5),inI:n('#ptInI',1.1),sobV:n('#ptSobV',3),inD:n('#ptInD',1),sob:n('#ptSob',3),pd:n('#ptPd',20),wpH:n('#ptWpH',2.4),wpS:n('#ptWpS',1)}}
+function ptCalcAt(pos,pav,inH,op){op=op||{};
+ const ct=S.hubs.filter(h=>h.type==='CTI');
+ if(!ct.length)return{err:'Sem CTI no projeto: posicione uma CTI para calcular o cabo.'};
+ if(!pxOf(pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
+ const cab=S.lib[+$('#cab6').value];if(!cab)return{err:'Escolha o cabo CAT06 (carregue a planilha).'};
+ const via=wpFor(op.amb,pav,'ti'),ref=via?via.pt:pos;const c=nearCTI(ct,ref,pav);
+ const R=ptRules(),man=op.man!==undefined?op.man:$('#lkMode').value==='man',X=xLen(c.pt,c.pav,pos,pav,via,man);if(X.err)return{err:X.err};
+ const len=X.len,fl=+$('#flH').value||0,vert=fl*lvlD(c.pav,pav)+Math.max(R.pe-R.out,0)+Math.max(R.pe-inH,0)+(via?2*Math.max(R.pe-R.wpH,0):0),sob=(op.sob!==undefined?op.sob:2*R.sob)+(via?R.wpS:0),tot=len+vert+sob,per=Math.ceil(tot*(1+R.pd/100));
+ return{c,cab,len,vert,sob,tot,per,man,pd:R.pd,via}}
+function ptCalc(it){const R=ptRules(),dp=devPos(it)||{pos:it.pt,pav:it.pav||'Térreo'};if(isAVN(it.p))return ptCalcAt(dp.pos,dp.pav,R.inV,{sob:R.sobV,man:true,amb:it.amb});return ptCalcAt(dp.pos,dp.pav,isCam(it.p)?R.inC:isWT(it.p)?R.inT:R.in,{amb:it.amb})}
+const isKP=p=>/^(pul\d?|kp\d+|keypad)$/.test(p.sym||'')&&!isM(p)&&!/^serv/i.test(p.un||'')&&!/wi-?fi|zigbee|infinet|sem fio|wireless/.test(txt(p)),isNTL=p=>/scenario/i.test(p.marca||'')&&/ntl/i.test(p.modelo||''),isCtrl=p=>!/^serv/i.test(p.un||'')&&/controladora de automa[cç]/i.test((p.modelo||'')+' '+(p.desc||'')),isNetDev=p=>isNTL(p)||isCtrl(p);
+function netSrc(){const o=[];
+ S.hubs.forEach(h=>{if(h.type==='QA')o.push({key:'h'+h.id,obj:h,pos:h.pt,pav:h.pav,label:hubName(h)+' · '+h.pav,n:1})});
+ S.items.forEach((it,i)=>{if(!isNetDev(it.p))return;let pos,pav,lb;
+  if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);if(!h||h.type==='CTI')return;pos=h.pt;pav=h.pav;lb=hubName(h)}
+  else if(it.pt){pos=it.pt;pav=it.pav||'Térreo';lb=it.amb||pav}else return;
+  o.push({key:'i'+i,obj:it,pos,pav,label:it.p.modelo+' ('+lb+')',n:it.qty})});
+ return o}
+const dvOk=s=>s.obj.ptn&&s.obj.ptn!=='no';
+function ptLinks(o){const er=new Set(),R=ptRules();
+ S.items.filter(i=>ptEl(i)&&i.ptc==='ok').forEach(it=>{const dp=devPos(it),r=ptCalc(it),wt=isWT(it.p),wf=isWF(it.p),cm=isCam(it.p),av=isAVN(it.p),sy=it.ptsy!==undefined?it.ptsy:ptSys(it.p),nq=(cm||av||wt||wf)?(it.qty||1):1;if(r.err){er.add(r.err);return}
+  o.L.push({a:r.c,b:{pt:dp.pos,pav:dp.pav,label:(av?it.p.modelo:cm?'Câmera':wf||wt?'Antena Wi-Fi':'Ponto de rede')+' ('+(it.amb||it.pav||'Térreo')+')',h:av?R.inV:cm?R.inC:wt?R.inT:R.in},n:nq,kind:'pt',sub:av?'av':cm?'cm':wt?'wt':wf?'wf':'pt',cats:['ti'],src:{disc:'ti',sys:sy},own:it,via:r.via,len:r.len,vert:r.vert,sob:r.sob,pd:r.pd,tot:r.tot,per:r.per,qty:r.per*nq,p:r.cab,man:r.man})});
+ netSrc().filter(dvOk).forEach(sr=>{const r=ptCalcAt(sr.pos,sr.pav,R.inD,{amb:ownAmb(sr.obj)});if(r.err){er.add(r.err);return}
+  o.L.push({a:r.c,b:{pt:sr.pos,pav:sr.pav,label:sr.label,h:R.inD},n:sr.n,kind:'pt',sub:'dv',cats:['ti'],src:{disc:'ti',sys:sr.obj.ptns!==undefined?sr.obj.ptns:ptSys()},own:sr.obj,via:r.via,len:r.len,vert:r.vert,sob:r.sob,pd:r.pd,tot:r.tot,per:r.per,qty:r.per*sr.n,p:r.cab,man:r.man})});
+ er.forEach(e=>{if(!o.warn.includes(e))o.warn.push(e)})}
+const IRL='Cabeamento IR (QA → aparelhos via NTL)',IRE='Cabos IR AC-IRE-1-FE (com programação)',IRN='Módulos NTL para controle IR',
+ isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
+ irPos=it=>{if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='CAV'?{pos:h.pt,pav:h.pav}:null}return it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:null},
+ irEl=it=>isIRD(it.p)&&!!irPos(it);
+function irCalc(it){const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
+ const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA para o cabo IR.'};
+  if(!pxOf(L.pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
+ const cab=S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''));if(!cab)return{err:'Cabo CAT05 não encontrado na planilha.'};
+ const via=wpFor(it.amb,L.pav,'au'),ref=via?via.pt:L.pos;const c=nearCTI(qa,ref,L.pav),X=xLen(c.pt,c.pav,L.pos,L.pav,via,true);if(X.err)return{err:X.err};
+ const R=ptRules(),len=X.len,vert=(+$('#flH').value||0)*lvlD(c.pav,L.pav)+Math.max(R.pe-R.outI,0)+Math.max(R.pe-R.inI,0)+(via?2*Math.max(R.pe-R.wpH,0):0),sob=R.sobV+(via?R.wpS:0),tot=len+vert+sob,per=Math.ceil(tot*(1+R.pd/100));
+ return{qa:c,cab,len,vert,sob,tot,per,pd:R.pd,pos:L.pos,pav:L.pav,via}}
+function irPlan(){const m={};
+ S.items.forEach(it=>{if(it.irc==='no'||!irEl(it))return;const r=irCalc(it);if(r.err)return;const q=it.qty||1,x=m[r.qa.id]=m[r.qa.id]||{qa:r.qa,D:0,cnt:{},kS:0,kT:0,have:0,need:0,add:0};x.D+=q;x.cnt[it.p.i]=(x.cnt[it.p.i]||0)+q;if(isTVp(it.p))x.kT+=q;else if(/\bsplit\b|ar condicionado/.test(txt(it.p)))x.kS+=q});
+ Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isNTL(i.p)&&(i.hub===x.qa.id||i.ntlFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.max(Math.ceil(x.D/16),Math.ceil(x.kS/8),Math.ceil(x.kT/8),...Object.values(x.cnt).map(c=>Math.ceil(c/8)));x.add=Math.max(x.need-x.have,0)});return m}
+function irLinks(o){const R=ptRules(),er=new Set();
+ S.items.forEach(it=>{if(it.irc!=='ok'||!irEl(it))return;const r=irCalc(it);if(r.err){er.add(r.err);return}const nq=it.qty||1;
+  o.L.push({a:r.qa,b:{pt:r.pos,pav:r.pav,label:it.p.modelo+' ('+(it.amb||r.pav)+')',h:R.inI},n:nq,kind:'ir',sub:'ir',cats:['au'],src:{disc:'au',sys:it.irs!==undefined?it.irs:(+$('#qaSys').value||null)},own:it,via:r.via,len:r.len,vert:r.vert,sob:r.sob,pd:r.pd,tot:r.tot,per:r.per,qty:r.per*nq,p:r.cab,man:true})});
+ er.forEach(e=>{if(!o.warn.includes(e))o.warn.push(e)})}
+const irPr=()=>({ire:S.lib.find(p=>/ac-?ire-?1-?fe/i.test(p.modelo||'')),ntl:S.lib.find(isNTL)}),
+ irEm=()=>S.lib.filter(p=>{const m=((p.marca||'')+' '+(p.modelo||'')+' '+(p.desc||'')).toLowerCase();return !isM(p)&&!/^serv/i.test(p.un||'')&&/scenario|absolute/.test((p.marca||'').toLowerCase())&&/emissor de ir|cabo de controle ir|ac-?ire|ca-?irp/.test(m)&&!/wifi|wireless|wirelless/.test(m)&&typeof p.prod==='number'}).sort((a,b)=>a.prod-b.prod),
+ irPe=(it,pr)=>(it.iro!==undefined&&S.lib[it.iro])||pr.ire;
+const isExt=p=>!isM(p)&&/audio extender|extensor de [aá]udio|\bbalun\b/.test(txt(p))&&!/cabo|suporte|cabeamento/.test(txt(p)),
+ isHExt=p=>!isM(p)&&/(extensor|extender).{0,14}(hdmi|hd ?base ?t|hdbase|\bhd\b|base ?t)|(hdmi|hd ?base ?t) ?extender/.test(txt(p))&&!/[aá]udio|cabo|suporte|usb|kvm|tomada/.test(txt(p)),
+ extKind=p=>isHExt(p)?'h':isExt(p)?'a':'',isAnyExt=p=>!!extKind(p),
+ isProj=p=>!isM(p)&&/projetor/.test(txt(p))&&!/tela|suporte|lente|lift/.test(txt(p)),
+ isTVp=p=>isAVN(p)&&/\btv\b|televis/.test(txt(p)),isRXp=p=>isAVN(p)&&/receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom/.test(txt(p)),
+ devPos=it=>it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:it.hub?(h=>h?{pos:h.pt,pav:h.pav}:null)(S.hubs.find(x=>x.id===it.hub)):null,
+ optCands=()=>S.lib.filter(p=>{const t=txt(p);return !/^serv/i.test(p.un||'')&&/1,5 ?m/.test(t)&&/[óo]ptic|optilink|fibra/.test(t)&&/cabo|cable|optilink/.test(t)&&typeof p.prod==='number'&&p.prod>0}).sort((a,b)=>a.prod-b.prod),
+ hdmiLen=p=>{const m=/(\d+(?:,\d+)?) ?m\b/i.exec(p.modelo||'')||/(\d+(?:,\d+)?) ?m\b/i.exec(p.desc||'');return m?parseFloat(m[1].replace(',','.')):null},
+ hdmiCands=()=>S.lib.filter(p=>{const t=((p.marca||'')+' '+txt(p));if(/^serv/i.test(p.un||'')||!/scp|audioquest|dmd/.test(t.toLowerCase())||!/hdmi/.test(t.toLowerCase())||/splitter|spliter|extens|extrat|matri/.test(t.toLowerCase()))return false;const l=hdmiLen(p);return l!==null&&l<=3.6&&typeof p.prod==='number'&&p.prod>0}).sort((a,b)=>a.prod-b.prod),
+ catCands=()=>S.lib.filter(p=>isM(p)&&/cat ?0?[56]\b/i.test(p.modelo+' '+p.desc)),
+ extAcc=p=>extKind(p)==='h'?hdmiCands():optCands(),
+ EXL='Cabos do Extender (Audio/HDMI) entre equipamentos';
+function extCab(ext){if(extKind(ext.p)==='h'){const l=catCands();return S.lib[ext.exw]&&l.includes(S.lib[ext.exw])?S.lib[ext.exw]:(l.find(p=>/cat ?0?6\b/i.test(p.modelo+' '+p.desc))||l[0])}return S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''))}
+function extCalc(ext,tv,rx){const h=extKind(ext.p)==='h';if(!tv||!rx)return{err:'Sem '+(h?'TV/projetor':'TV')+' e receiver/multiroom no croqui para associar ao extender.'};
+ const A=devPos(tv),B=devPos(rx),cab=extCab(ext);if(!A||!B)return{err:'Equipamento fora da planta.'};if(!cab)return{err:'Cabo CAT'+(h?'06':'05')+' não encontrado na planilha.'};
+ const X=xLen(A.pos,A.pav,B.pos,B.pav,null,true);if(X.err)return{err:X.err};const R=ptRules(),fl=+$('#flH').value||0,len=X.len,vert=2*Math.max(R.pe-R.inV,0)+fl*lvlD(A.pav,B.pav),sob=R.sobV,tot=len+vert+sob,per=Math.ceil(tot*(1+R.pd/100));
+ return{A,B,cab,len,vert,sob,tot,per,pd:R.pd}}
+function extLinks(o){S.items.forEach(ext=>{if(ext.exc!=='ok'||!isAnyExt(ext.p))return;const tv=S.items.find(i=>i.uid&&i.uid===ext.exTv),rx=S.items.find(i=>i.uid&&i.uid===ext.exRx),r=extCalc(ext,tv,rx);if(r.err)return;const q=ext.qty||1,d=catI(ext);
+ o.L.push({a:{pt:r.A.pos,pav:r.A.pav,label:tv.p.modelo+' ('+(tv.amb||r.A.pav)+')'},b:{pt:r.B.pos,pav:r.B.pav,label:rx.p.modelo+' ('+(rx.amb||r.B.pav)+')'},n:q,kind:'pt',sub:'ext',cats:[d],src:{disc:d,sys:ext.exs!==undefined?ext.exs:(ext.sys||null)},own:ext,len:r.len,vert:r.vert,sob:r.sob,pd:r.pd,tot:r.tot,per:r.per,qty:r.per*q,p:r.cab,man:true})})}
+function computeLinks(){const o=computeLinks0();ptLinks(o);irLinks(o);extLinks(o);ipPlan().warn.forEach(w=>{if(!o.warn.includes(w))o.warn.push(w)});return o}
+const DVL='Cabeamento dos equipamentos com ponto de rede',DVP='Pontos de rede dos equipamentos (QA, controladoras e módulos NTL)';
+const needPt=p=>isCam(p)||isAVN(p)||isWF(p)||isWT(p),
+ isCamIt=i=>(i.pt&&!i.hub||i.hub&&isAVN(i.p)&&!!devPos(i))&&needPt(i.p),
+ ptEl=it=>(it.pt&&!it.hub&&(isPT(it.p)||isAVN(it.p)))||(!!it.hub&&isAVN(it.p)&&!!devPos(it));
+const linkItems=()=>{const L=computeLinks().L.filter(l=>!S.sup.has(l.src.disc+'|'+(l.src.sys||'')+'|'+l.p.i+(l.kind==='pt'||l.kind==='ir'||l.kind==='kk'?'|'+l.sub:''))).map(l=>({p:l.p,qty:l.qty,link:true,disc:l.src.disc,sys:l.src.sys,sub:l.kind==='pt'||l.kind==='ir'||l.kind==='kk'?l.sub:'',own:l.own,amb:ownAmb(l.own)||(l.kind==='kk'?'Interligação entre keypads (CAT05)':l.kind==='ir'?IRL:l.kind==='pt'?(l.sub==='av'?AVL:l.sub==='cm'?CML:l.sub==='wt'?WTL:l.sub==='wf'?WFL:l.sub==='dv'?DVL:PTL):{qq:'Interligação QA↔QA',cq:'Alimentação CTI→QA',dev:'Alimentação CTI→aparelhos de rede'}[l.kind])}));
+ const P=netSrc().filter(dvOk).map(sr=>({p:S.lib[sr.obj.ptn.p],qty:sr.n,link:true,disc:'ti',sys:sr.obj.ptns!==undefined?sr.obj.ptns:ptSys(),amb:ownAmb(sr.obj)||DVP,sub:'dvp'})).filter(x=>x.p&&!S.sup.has('ti|'+(x.sys||'')+'|'+x.p.i+'|dvp'));
+ const C=S.items.filter(i=>isCamIt(i)&&isCam(i.p)&&i.ptc==='ok'&&i.ptp!==undefined&&S.lib[i.ptp]).map(i=>({p:S.lib[i.ptp],qty:i.qty||1,link:true,disc:'ti',sys:i.ptsy!==undefined?i.ptsy:ptSys(i.p),amb:ownAmb(i)||CMP,sub:'cmp'})).filter(x=>!S.sup.has('ti|'+(x.sys||'')+'|'+x.p.i+'|cmp'));
+ const CA=S.items.filter(i=>isCamIt(i)&&!isCam(i.p)&&i.ptc==='ok'&&i.ptp!==undefined&&S.lib[i.ptp]).map(i=>({p:S.lib[i.ptp],qty:i.qty||1,link:true,disc:'ti',sys:i.ptsy!==undefined?i.ptsy:ptSys(),amb:ownAmb(i)||AVP,sub:'avp'})).filter(x=>!S.sup.has('ti|'+(x.sys||'')+'|'+x.p.i+'|avp'));
+ const qs=+$('#qaSys').value||null,pr=irPr(),acc=S.items.filter(i=>i.irc==='ok'&&irEl(i)&&!irCalc(i).err),nIre=acc.reduce((a,i)=>a+(i.qty||1),0),
+  I1=pr.ire?Object.values(acc.reduce((m,i)=>{const k=i.irs!==undefined?(i.irs||''):(qs||''),a=ownAmb(i),pe=irPe(i,pr),kk=k+'|'+a+'|'+pe.i;(m[kk]=m[kk]||{k,a,pe,n:0}).n+=(i.qty||1);return m},{})).filter(x=>!S.sup.has('au|'+x.k+'|'+x.pe.i+'|ire')).map(x=>({p:x.pe,qty:x.n,link:true,disc:'au',sys:+x.k||null,amb:x.a||IRE,sub:'ire'})):[],
+  nN=Object.values(irPlan()).reduce((a,x)=>a+x.add,0),I2=[];
+ const X=S.items.filter(i=>i.exc==='ok'&&isAnyExt(i.p)&&S.lib[i.exo]).map(i=>({p:S.lib[i.exo],qty:2*(i.qty||1),link:true,disc:catI(i),sys:i.exs!==undefined?i.exs:(i.sys||null),amb:ownAmb(i)||EXL,sub:'extop',own:i})).filter(x=>!S.sup.has(x.disc+'|'+(x.sys||'')+'|'+x.p.i+'|extop'));
+ return L.concat(P,C,CA,I1,I2,X)};
+const isIPM=p=>!isM(p)&&/ipm-?36/i.test(p.modelo||''),
+ isPers=p=>/cliente/i.test(p.marca||'')&&/persiana|cortina/.test(txt(p)),
+ pulCh=p=>{if(isM(p)||/^serv/i.test(p.un||''))return 0;const m=/kpuls?([23])/i.exec(p.modelo||'')||/(\d) (?:teclas|acionamentos)/i.exec(p.desc||'');return m&&/pul[sz]?ador|pusador|kpul/i.test((p.modelo||'')+' '+(p.desc||''))?+m[1]:0},
+ isSMT=p=>!isM(p)&&/ac-?mov-?teto/i.test(p.modelo||'');
+function ipQA(it){if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='QA'?{qa:h}:{skip:true}}if(!it.pt)return{skip:true};const q=S.hubs.filter(h=>h.type==='QA');if(!q.length)return{err:'Sem QA no projeto para o módulo IPM-36 de '+it.p.modelo+'.'};return{qa:nearCTI(q,it.pt,it.pav||'Térreo')}}
+function ipPlan(){const m={},warn=new Set();
+ S.items.forEach(it=>{const q=it.qty||1,pe=isPers(it.p),pu=pulCh(it.p),sm=isSMT(it.p),ch=pe?3*q:pu?pu*q:sm?q:0;if(!ch)return;const w=ipQA(it);if(w.err){warn.add(w.err);return}if(w.skip)return;
+  const x=m[w.qa.id]=m[w.qa.id]||{qa:w.qa,D:0,pe:0,pu:0,sm:0,have:0,need:0,add:0};x.D+=ch;if(pe)x.pe+=q;else if(pu)x.pu+=ch;else x.sm+=q});
+ Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isIPM(i.p)&&(i.hub===x.qa.id||i.ipFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.ceil(x.D/36);x.add=Math.max(x.need-x.have,0)});
+ return{m,warn:[...warn]}}
+function sysOf(d){return S.sys.filter(x=>x.disc===d)}
+const DC={au:'#c00000',av:'#375623',ti:'#1f3864',el:'#7f6000','':'#7f7f7f'},MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
+ dlong=d=>d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear(),nq=q=>(+q).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+return{budgetCore,projCalc,projItem,computeLinks,linkItems}}
