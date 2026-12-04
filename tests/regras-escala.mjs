@@ -26,30 +26,49 @@ t('fim sem produto sugere PT AV e nada e lancado',!!f1.err&&f1.sugerirPtAv&&f1.p
 const f2=M.finCore({act:lib[0],amb:'Sala',ptav:{prev:'Home theater'}});
 const pa=S.items.find(i=>i.prev==='Home theater'&&!i.pts),cb=S.items[S.items.length-1];
 t('aceitando cria o PT AV em AV com previsao',!f2.err&&pa&&pa.disc==='av'&&pa.p.modelo==='PT AV1'&&pa.sys==='s9'&&pa.pt[0]===300);
-t('cabo termina no PT AV, herda previsao e disciplina av',cb.pts&&cb.own===pa.uid&&cb.prev==='Home theater'&&cb.disc==='av');
+t('cabo termina no PT AV, herda previsao',cb.pts&&cb.own===pa.uid&&cb.prev==='Home theater');
 S.lib=S.lib.filter(p=>p.i!==1&&p.i!==2);S.tmp=[[0,0],[400,400]];
 const f3=M.finCore({act:lib[0],amb:'',ptav:{prev:'x'}});t('sem produto PT AV na biblioteca recusa com mensagem',!!f3.err&&/PT AV/.test(f3.err));
 
-// Regras por classe da origem: CAV/AV -> PT AV; CTI/rede -> PTCAB; QA/NTL -> PTAUTOM; produto no destino da o centro de custo
+// Classe pelo PRODUTO de origem (mesmo dentro de central): AV->PT AV; rede->PTCAB; NTL/automacao->PTAUTOM; cabo herda custo da ORIGEM
 const pm=(i,m,cat,sis)=>({i,marca:'S4Y',modelo:m,desc:'',un:'pt',sis,prod:0,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
 S.lib.push(pm(11,'PTCAB1','ti','TI'),pm(12,'PTAUTOM1','au','Automação'),pm(13,'PT AV','av','Áudio e Vídeo'));
-S.items=[{uid:'tv',p:{...elP,cat:'av',modelo:'Cabo-teste'},pt:[500,500],pav:'Térreo',amb:'Sala',disc:'av',sys:'s9'}];
+const prodC=(i,marca,modelo,cat)=>({...elP,i,marca,modelo,cat});
+const sw=prodC(21,'Ubiquiti','Switch 24p','ti'),rcv=prodC(22,'Denon','Receiver AVR','av'),ntl=prodC(23,'Scenario','EB-NTL1','au');S.lib.push(sw,rcv,ntl);
 S.hubs=[{id:'hc',type:'CAV',n:1,pt:[0,0],pav:'Térreo'},{id:'ht',type:'CTI',n:1,pt:[0,200],pav:'Térreo'},{id:'hq',type:'QA',n:1,pt:[0,400],pav:'Térreo'}];
-const tryCls=(hub,ptoF)=>{S.items=S.items.filter(i=>!i.pts);S.tmp=[[hub.pt[0],hub.pt[1]],[300,hub.pt[1]+10],[600,hub.pt[1]+20]];const r=M.finCore({act:lib[0],amb:'Sala'});return r};
-const rc=tryCls(S.hubs[0]);t('origem CAV sem ponto sugere PT AV',rc.sugerirPonto&&rc.cls==='av'&&rc.prod==='PT AV');
-const rt=tryCls(S.hubs[1]);t('origem CTI sugere ponto de rede PTCAB1',rt.sugerirPonto&&rt.cls==='ti'&&rt.prod==='PTCAB1');
-const rq=tryCls(S.hubs[2]);t('origem QA sugere PTAUTOM1',rq.sugerirPonto&&rq.cls==='au'&&rq.prod==='PTAUTOM1'&&!S.items.some(i=>i.pts));
+S.items=[{uid:'tv',p:{...elP,cat:'av',modelo:'Cabo-teste'},pt:[500,500],pav:'Térreo',amb:'Sala',disc:'av',sys:'s9'},
+ {uid:'rcv',p:rcv,hub:'hc',qty:1,amb:'CAV-1 · Térreo',sys:'s9'},{uid:'sw',p:sw,hub:'ht',qty:1,amb:'CTI-1 · Térreo',sys:'s5'},{uid:'ntl',p:ntl,hub:'hq',qty:1,amb:'QA-1 · Térreo',sys:'s7'}];
+const tr=(h)=>{S.items=S.items.filter(i=>!i.pts);S.tmp=[[h.pt[0],h.pt[1]],[300,h.pt[1]+10],[600,h.pt[1]+20]];return M.finCore({act:lib[0],amb:'Sala'})};
+const rc=tr(S.hubs[0]);t('origem receiver (em CAV) sugere PT AV',rc.sugerirPonto&&rc.cls==='av'&&rc.prod==='PT AV');
+const rt=tr(S.hubs[1]);t('origem switch (em CTI) sugere PTCAB1',rt.sugerirPonto&&rt.cls==='ti'&&rt.prod==='PTCAB1');
+const rq=tr(S.hubs[2]);t('origem NTL (em QA) sugere PTAUTOM1 e nada lancado',rq.sugerirPonto&&rq.cls==='au'&&rq.prod==='PTAUTOM1'&&!S.items.some(i=>i.pts));
+// central com 2 produtos pede a escolha da origem; central vazia recusa
+S.items.push({uid:'ntl2',p:ntl,hub:'hq',qty:1,amb:'QA-1 · Térreo',sys:'s7'});S.items.push({uid:'sw2',p:sw,hub:'hq',qty:1,amb:'QA-1 · Térreo',sys:'s5'});
+const re=tr(S.hubs[2]);t('central com varios produtos pede escolha da origem',re.escolherOrigem&&re.produtos.length===3);
+S.tmp=[[0,400],[300,410],[600,420]];const rs=M.finCore({act:lib[0],amb:'Sala',origUid:'sw2',ponto:{}});const cs=S.items.find(i=>i.pts);
+t('origem escolhida = switch dentro do QA: classe rede, custo/sistema do switch',!rs.err&&cs.orig==='sw2'&&cs.disc==='ti'&&cs.sys==='s5'&&S.items.some(i=>i.disc==='ti'&&!i.pts&&i.p.modelo==='PTCAB1'));
+S.items=S.items.filter(i=>!i.pts&&!(i.p&&i.p.modelo==='PTCAB1'));
+S.items=S.items.filter(i=>i.uid!=='ntl2'&&i.uid!=='sw2');
 S.tmp=[[0,400],[300,410],[600,420]];const ra=M.finCore({act:lib[0],amb:'Sala',ponto:{}});
-const pAu=S.items.find(i=>i.disc==='au'&&!i.pts),cAu=S.items.find(i=>i.pts);
-t('QA com ponto aceito cria PTAUTOM em automacao e cabo termina nele',!ra.err&&pAu&&pAu.p.modelo==='PTAUTOM1'&&cAu.own===pAu.uid&&cAu.disc==='au');
+const pAu=S.items.find(i=>i.disc==='au'&&!i.pts&&i.p.modelo==='PTAUTOM1'),cAu=S.items.find(i=>i.pts);
+t('NTL com ponto aceito: PTAUTOM em automacao, cabo termina nele, custo = NTL (au, s7)',!ra.err&&pAu&&cAu.own===pAu.uid&&cAu.disc==='au'&&cAu.sys==='s7'&&cAu.orig==='ntl');
 S.items=S.items.filter(i=>!i.pts&&i!==pAu);
-S.tmp=[[0,400],[300,450],[500,500]];const rp=M.finCore({act:lib[0],amb:'Sala'});
-t('produto no destino ja basta: lanca direto sem ponto',!rp.err&&!rp.sugerirPonto&&S.items.filter(i=>!i.pts).length===1);
-const rp2=rp;const cdest=S.items.find(i=>i.pts);
-t('cabo assume centro de custo do produto destino (av/s9)',!rp2.err&&cdest.disc==='av'&&cdest.sys==='s9');
-S.items=S.items.filter(i=>!i.pts);S.items.push({uid:'pt1',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[700,700],pav:'Térreo',amb:'Sala',disc:'ti'});
-S.tmp=[[0,400],[300,450],[700,700]];const rw=M.finCore({act:lib[0],amb:'Sala'});t('QA terminando em ponto de rede e recusado',!!rw.err&&/PTAUTOM|automação/i.test(rw.err)&&!rw.sugerirPonto);
-S.tmp=[[0,200],[300,450],[700,700]];const rok=M.finCore({act:lib[0],amb:'Sala'});t('CTI terminando em PTCAB e aceito',!rok.err);
+S.tmp=[[0,400],[300,450],[500,500]];const rp=M.finCore({act:lib[0],amb:'Sala'});const cdest=S.items.find(i=>i.pts);
+t('produto no destino basta, mas o custo continua sendo o da ORIGEM (NTL: au/s7), nao o do destino (av/s9)',!rp.err&&!rp.sugerirPonto&&cdest.disc==='au'&&cdest.sys==='s7');
+// ciclo de vida: mover origem/destino move o cabo; apagar origem ou destino apaga o cabo
+const ptsAntes=JSON.stringify(cdest.pts);const tv=S.items.find(i=>i.uid==='tv');M.moveCore(tv,[520,520]);t('mover o destino move a ponta do cabo',cdest.pts[cdest.pts.length-1][0]===520);
+M.moveCore(S.hubs[2],[10,410]);t('mover a central da origem move a ponta inicial',cdest.pts[0][0]===10&&cdest.pts[0][1]===410);
+M.delCore({it:tv});t('apagar o destino apaga o cabo junto',!S.items.some(i=>i.pts));
+S.tmp=[[0,400],[300,450],[700,700]];S.items.push({uid:'pt1',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[700,700],pav:'Térreo',amb:'Sala',disc:'ti'});
+const rw=M.finCore({act:lib[0],amb:'Sala'});t('NTL terminando em ponto de rede e recusado',!!rw.err&&/automação/i.test(rw.err)&&!rw.sugerirPonto);
+S.tmp=[[0,200],[300,450],[700,700]];const rok=M.finCore({act:lib[0],amb:'Sala'});t('switch terminando em PTCAB e aceito',!rok.err);
+const cabo2=S.items.find(i=>i.pts);M.delCore({it:S.items.find(i=>i.uid==='sw')});t('apagar a origem apaga o cabo junto',!S.items.some(i=>i.pts));
+// substituicao: pede decisao sobre os cabos; manter / remover / trocar
+S.items.push({uid:'sw3',p:sw,hub:'ht',qty:1,amb:'CTI-1',sys:'s5'});S.tmp=[[0,200],[300,450],[700,700]];M.finCore({act:lib[0],amb:'Sala',origUid:'sw3'});
+const swIt=S.items.find(i=>i.uid==='sw3'),rd=M.trocarCore([swIt],rcv,'av');t('substituir produto com cabo pede decisao e nada muda',rd.decidir&&rd.cabos.length===1&&swIt.p===sw);
+const cuid=rd.cabos[0].uid,cb3=S.items.find(i=>i.uid===cuid);
+const rm=M.trocarCore([swIt],rcv,'av',{});t('manter: produto trocado, cabo fica e passa a custo av',rm.ok&&swIt.p===rcv&&cb3&&S.items.includes(cb3)&&cb3.disc==='av');
+const rx=M.trocarCore([swIt],sw,'ti',{[cuid]:'remover'});t('remover: cabo some',rx.ok&&rx.removidos===1&&!S.items.some(i=>i.pts));
 S.items=S.items.filter(i=>!i.pts);S.cfg.via='teto';S.cfg.pe='';const nI=S.items.length;S.tmp=[[0,0],[300,300],[900,900]];
 const rpe=M.finCore({act:lib[0],amb:'',ptav:{prev:'x'},ponto:{}});t('pe direito vazio recusa ANTES de criar ponto',!!rpe.err&&/pé direito/.test(rpe.err)&&S.items.length===nI);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

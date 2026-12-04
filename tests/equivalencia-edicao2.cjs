@@ -14,10 +14,10 @@ const r=await p.evaluate(m=>{
   S.hubs=[{id:'h1',type:'CAV',n:1,pt:[600,300],pav:'Térreo'},{id:'h2',type:'QA',n:1,pt:[100,700],pav:'Térreo'}];S.hid=2;S.wps=[{id:'w1',wp:true,amb:'Sala',disc:'ti',pav:'Térreo',pt:[800,100]}];
   S.items=[{p:lib[0],pt:[100,100],qty:1,amb:'Sala',sym:'gen',pav:'Térreo',sys:null,uid:'u1'},{p:lib[1],pt:[400,200],qty:2,amb:'Sala',sym:'gen',pav:'Térreo',sys:null,uid:'u2'},{p:lib[2],pt:[400,600],qty:1,amb:'Quarto',sym:'gen',pav:'Térreo',sys:null,uid:'u3'}];
   S.tmp=[];S.cal=[];S.mode='';S.mv=null;S.sup=new Set();S.lastDel=null;S.cat='';S.leg={on:true,x:null,y:null,s:1};S.img=img;setDom(cfg)};
- const ser=()=>JSON.stringify({items:S.items.map(i=>{const o={...i,p:i.p.i};delete o._n;return o}),hubs:S.hubs,wps:S.wps,tmp:S.tmp,pxm:S.plans.map(q=>q.pxm)},(k,v)=>typeof v==='function'?'fn':v instanceof Set?[...v]:v);
+ const ser=()=>JSON.stringify({items:S.items.map(i=>{const o={...i,p:i.p.i};delete o._n;delete o.orig;return o}),hubs:S.hubs,wps:S.wps,tmp:S.tmp,pxm:S.plans.map(q=>q.pxm)},(k,v)=>typeof v==='function'?'fn':v instanceof Set?[...v]:v);
  const out={};
  // --- finCore
- const trac=[[[100,100],[300,100],[400,200]],[[100,100]],[[400,200],[500,250],[800,100]],[[100,100],[900,900],[400,600]]];
+ const trac=[[[100,100],[300,100],[400,200]],[[100,100]],[[400,200],[500,250],[100,100]],[[100,100],[900,900],[400,600]]];
  const finRun=(M,viaV)=>{const res=[];for(const pts of trac){for(const v of [viaV,'parede']){prep();cfg.via=v;S.cfg={...cfg};setDom(cfg);S.act=lib[4];S.tmp=pts.map(q=>[...q]);document.getElementById('amb').value='Sala';
   let r;if(M){r=M.finCore({act:lib[4],amb:'Sala'});res.push(ser()+JSON.stringify([r.vazio,r.err,r.len,r.vert,r.qty,r.donoTxt]))}else{const say0=window.say;let msg='';window.say=(a,t)=>{if(a==='#hn')msg=t};fin();window.say=say0;const c=S.items[S.items.length-1];const isc=c&&c.pts;res.push(ser()+JSON.stringify([S.tmp.length===0&&!isc&&msg===''?true:undefined,undefined,isc?c.len:undefined,isc?c.vert:undefined,isc?c.qty:undefined,undefined]))}}}return res};
  // simplificado: compara o estado (itens/tmp) e o cabo criado
@@ -41,9 +41,9 @@ const r=await p.evaluate(m=>{
   if(M3)M3.moveCore(mo,[500,500]);else{S.mv=mo;S.mode='mv';cv0._lr=null;S.img=img;clickAt({clientX:500,clientY:500},cv0)}return ser()};
  out.move=['item','hub','wp'].every(a=>{const A=mvRun(null,a);const MM=(new Function(m+';return createMotor'))()(S);return A===mvRun(MM,a)});
  // --- delCore
- const delRef=(a)=>{prep();S.act=lib[4];S.tmp=[[100,100],[300,100],[400,200]];(fin());const t=a==='item'?{it:S.items[0]}:a==='hub'?{h:S.hubs[0]}:{w:S.wps[0]};
-  if(t.w){S.wps=S.wps.filter(x=>x!==t.w);syncOwned()}else if(t.h){S.hubs=S.hubs.filter(x=>x.id!==t.h.id);S.items=S.items.filter(i=>i.hub!==t.h.id)}else{S.items=S.items.filter(x=>x!==t.it)}return ser()};
- const delMot=(a)=>{prep();const MM=(new Function(m+';return createMotor'))()(S);S.act=lib[4];S.tmp=[[100,100],[300,100],[400,200]];MM.finCore({act:lib[4],amb:'Sala'});const t=a==='item'?{it:S.items[0]}:a==='hub'?{h:S.hubs[0]}:{w:S.wps[0]};MM.delCore(t);return ser()};
+ const delRef=(a)=>{prep();S.act=lib[4];S.tmp=[[100,100],[300,100],[400,200]];(fin());const t=a==='item'?{it:S.items[1]}:a==='hub'?{h:S.hubs[0]}:{w:S.wps[0]};
+  if(t.w){S.wps=S.wps.filter(x=>x!==t.w);syncOwned()}else if(t.h){S.hubs=S.hubs.filter(x=>x.id!==t.h.id);S.items=S.items.filter(i=>i.hub!==t.h.id)}else{S.items=S.items.filter(x=>x!==t.it)}syncOwned();return ser()};
+ const delMot=(a)=>{prep();const MM=(new Function(m+';return createMotor'))()(S);S.act=lib[4];S.tmp=[[100,100],[300,100],[400,200]];MM.finCore({act:lib[4],amb:'Sala'});const t=a==='item'?{it:S.items[1]}:a==='hub'?{h:S.hubs[0]}:{w:S.wps[0]};MM.delCore(t);return ser()};
  out.del=['item','hub','wp'].every(a=>delRef(a)===delMot(a));
  // --- toHubCore
  const hubRun=(Mx)=>{prep();S.items.push({p:lib[1],pt:[10,10],qty:1,amb:'X',sym:'gen',pav:'Térreo',sys:null});const it=S.items[1],it2=S.items[3];if(Mx){Mx.toHubCore(it,S.hubs[0]);Mx.toHubCore(it2,S.hubs[0])}else{toHub(it,S.hubs[0]);toHub(it2,S.hubs[0])}return ser()};
