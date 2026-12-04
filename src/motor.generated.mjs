@@ -140,13 +140,20 @@ function findOwner(pt){let best=null,bd=32;
 function syncOwned(){S.items=S.items.filter(c=>!orph(c));
  S.items.forEach(c=>{if(!isCab(c)||!(c.own||c.ownHub||c.ownWp))return;const o=ownerOf(c);if(c.ownWp){c.amb=o.amb;c.disc=o.disc}else if(c.own){c.amb=o.amb||'';c.disc=catI(o);c.sys=o.sys||null}else c.amb=hubName(o)+' · '+o.pav})}
 function recCab(c){const px=c.pts.reduce((a,q,i)=>i?a+Math.hypot(q[0]-c.pts[i-1][0],q[1]-c.pts[i-1][1]):0,0);const sc=(S.plans[c.pl||0]||S.plans[0]).pxm;if(!sc)return;c.len=px/sc;c.qty=Math.ceil((c.len+c.vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0))}
-/* PT AV: ponto de previsao futura (cabo chega, sem produto na ponta). Sempre disciplina Audio e Video. */
-const isPtAv=p=>/^pt\s*(rede\s*)?av\s*\d*$/i.test((p.modelo||'').trim());
-function ptAvProd(){const L=S.lib.filter(isPtAv);if(!L.length)return null;const n=S.items.filter(i=>!isCab(i)&&isPtAv(i.p)).reduce((a,i)=>a+(i.qty||1),0);
- return L.find(p=>n+1<=10?/\d*1$/.test((p.modelo||'').trim())&&!/10$/.test((p.modelo||'').trim()):/10$/.test((p.modelo||'').trim()))||L[0]}
-function ptAvCore(p,o){o=o||{};const a=ptAvProd();if(!a)return{err:'Produto PT AV não encontrado na planilha. Cadastre "PT AV" (ponto de previsão de áudio e vídeo) na biblioteca.'};
+/* Pontos de chegada obrigatorios por classe de origem do cabo: av -> PT AV (previsao futura), ti -> PTCAB, au -> PTAUTOM */
+const PTRE={av:/^pt\s*(rede\s*)?av\s*\d*$/i,ti:/^ptcab\s*\d*$/i,au:/^ptautom\s*\d*$/i},isPtAv=p=>PTRE.av.test((p.modelo||'').trim()),
+ ptCls=p=>{if(!p||isM(p))return null;const m=(p.modelo||'').trim();return PTRE.av.test(m)?'av':PTRE.ti.test(m)?'ti':PTRE.au.test(m)?'au':null},
+ PTNOME={av:'PT AV (ponto de previsão de áudio e vídeo)',ti:'ponto de rede (PTCAB)',au:'ponto de automação (PTAUTOM)'};
+function ptProd(cls){const L=S.lib.filter(p=>ptCls(p)===cls);if(!L.length)return null;const n=S.items.filter(i=>!isCab(i)&&ptCls(i.p)===cls).reduce((a,i)=>a+(i.qty||1),0);
+ return L.find(p=>n+1<=10?!/10$/.test((p.modelo||'').trim())&&/\d$/.test((p.modelo||'').trim()):/10$/.test((p.modelo||'').trim()))||L[0]}
+const ptAvProd=()=>ptProd('av');
+/* Classe do cabo pela origem: central CAV/CTI/QA, NTL, equipamento de rede (switch/roteador), produto de AV. null = sem regra */
+function origCls(a){if(!a)return null;if(a.k==='hub')return a.o.type==='CAV'?'av':a.o.type==='CTI'?'ti':a.o.type==='QA'?'au':null;
+ if(a.k!=='prod')return null;const p=a.o.p;if(ptCls(p))return null;if(isNTL(p))return'au';if(isAVN(p))return'av';if(isNet(p))return'ti';const c=catI(a.o);return c==='av'||c==='ti'||c==='au'?c:null}
+function ptCore2(cls,p,o){o=o||{};const a=ptProd(cls);if(!a)return{err:'Produto de '+PTNOME[cls]+' não encontrado na planilha. Cadastre-o na biblioteca.'};
  const r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
- const it={p:a,pt:p,qty:1,amb:o.amb||'',sym:a.sym,pav:r.pav,sys:curSysOf(a),disc:'av',prev:(o.prev||'').trim()};S.items.push(it);return{item:it,pav:r.pav,novo:r.novo}}
+ const it={p:a,pt:p,qty:1,amb:o.amb||'',sym:a.sym,pav:r.pav,sys:curSysOf(a),disc:cls};if(cls==='av')it.prev=(o.prev||'').trim();S.items.push(it);return{item:it,pav:r.pav,novo:r.novo}}
+const ptAvCore=(p,o)=>ptCore2('av',p,o);
 /* Fecha o cabo que esta sendo tracado (S.tmp) e o lanca em S.items; pura, sem tela. o={act,amb} */
 function finCore(o){
  if(S.tmp.length<2){S.tmp=[];return{vazio:true}}
@@ -155,16 +162,23 @@ function finCore(o){
  if(!S.plans[S.pi].pxm)return{err:'Calibre a escala desta planta antes de lançar cabos.'};
  let aEnd=anchorAt(S.tmp[S.tmp.length-1]);const aIni=anchorAt(S.tmp[0]);
  if(!aIni)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada.'};
- if(!aEnd){const fim=S.tmp[S.tmp.length-1];
-  if(!o.ptav)return{err:'O cabo termina em um ponto sem produto. Para lançar, o sistema sugere um PT AV (ponto de previsão futura de áudio e vídeo) neste ponto.',sugerirPtAv:true,pt:fim,prod:ptAvProd()?ptAvProd().modelo:null,prodOk:!!ptAvProd()};
-  const r=ptAvCore(fim,{amb:o.amb,prev:o.ptav.prev,hubPav:o.ptav.hubPav});if(r.err)return{err:r.err};aEnd=anchorAt(fim)||{pt:fim}}
+ const cls=origCls(aIni),fim=S.tmp[S.tmp.length-1];let epItem=null;
+ if(cls){const kc=aEnd&&aEnd.k==='prod'?ptCls(aEnd.o.p):null;
+  if(kc&&kc!==cls)return{err:'Este cabo sai de '+(aIni.k==='hub'?hubName(aIni.o):aIni.o.p.modelo)+' e deve terminar em '+PTNOME[cls]+', não em '+PTNOME[kc]+'.'};
+  if(kc===cls)epItem=aEnd.o;
+  else if(!(aEnd&&(aEnd.k==='hub'||aEnd.k==='wp'||aEnd.k==='shaft'))){const pr=ptProd(cls);
+   if(!o.ponto)return{err:'Este cabo deve terminar em '+PTNOME[cls]+'. O sistema sugere criar o ponto '+(aEnd&&aEnd.k==='prod'?'junto ao produto de destino':'neste local')+'.',sugerirPonto:true,cls,pt:aEnd?aEnd.pt:fim,prod:pr?pr.modelo:null,prodOk:!!pr,sobre:aEnd&&aEnd.k==='prod'?aEnd.o.p.modelo:null,sugerirPtAv:cls==='av'};
+   const r=ptCore2(cls,aEnd?aEnd.pt:fim,{amb:o.amb,prev:o.ponto.prev,hubPav:o.ponto.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}}
+ else if(!aEnd){/* origem sem classe: ponta solta sugere PT AV */
+  if(!o.ptav&&!o.ponto)return{err:'O cabo termina em um ponto sem produto. Para lançar, o sistema sugere um PT AV (ponto de previsão futura de áudio e vídeo) neste ponto.',sugerirPtAv:true,sugerirPonto:true,cls:'av',pt:fim,prod:ptAvProd()?ptAvProd().modelo:null,prodOk:!!ptAvProd()};
+  const pv=o.ponto||o.ptav,r=ptCore2('av',fim,{amb:o.amb,prev:pv.prev,hubPav:pv.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}
  S.tmp[0]=aIni.pt;S.tmp[S.tmp.length-1]=aEnd.pt;
  px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  const len=px/S.plans[S.pi].pxm,vert=teto?Math.max(pe-h1,0)+Math.max(pe-h2,0):Math.abs(h1-h2),
   qty=Math.ceil((len+vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0));
  const cab={p:o.act,pts:S.tmp,pl:S.pi,len,vert,qty,amb:o.amb,sys:curSysOf(o.act)},ow=findOwner(S.tmp[S.tmp.length-1])||findOwner(S.tmp[0]);
- if(ow){if(ow.wp){cab.ownWp=ow.id;cab.disc=ow.disc}else if(ow.type&&!ow.p)cab.ownHub=ow.id;else{cab.own=uidOf(ow);cab.disc=catI(ow);cab.sys=ow.sys||null}cab.amb=ownAmb(ow);if(ow.prev)cab.prev=ow.prev}
+ if(ow){if(ow.wp){cab.ownWp=ow.id;cab.disc=ow.disc}else if(ow.type&&!ow.p)cab.ownHub=ow.id;else{cab.own=uidOf(ow);cab.disc=catI(ow);cab.sys=ow.sys||null}cab.amb=ownAmb(ow);if(epItem&&epItem.prev)cab.prev=epItem.prev;else if(ow.prev)cab.prev=ow.prev}
  S.items.push(cab);S.tmp=[];syncOwned();
  return{cab,len,vert,qty,ow,donoTxt:ow?ownTxt(ow):'',sisTxt:cab.sys?sysName(cab.sys):''}}
 /* Acrescenta um ponto ao cabo em tracado; exige escala calibrada */
@@ -481,4 +495,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls}}

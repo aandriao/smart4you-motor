@@ -5,7 +5,7 @@ const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('page
 await p.goto('file://'+path.resolve(__dirname,'../tools/legado/app-v84.html'));
 const r=await p.evaluate(m=>{
  const mk=(i,o)=>Object.assign({i,marca:'M',modelo:'Mod'+i,desc:'',un:'un',sis:'Automação',prod:10,inst:1,prog:1,cp:5,ci:1,cg:1,fo:'F',es:'I. FINA',cat:['au','av','ti','el'][i%4],sym:'gen'},o||{});
- const lib=[mk(0),mk(1),mk(2),mk(3,{modelo:'Ponto PTCAB 2',cat:'ti'}),mk(4,{modelo:'Cabo UTP',un:'m',cat:'ti'}),mk(5,{modelo:'Cabo HDMI',un:'m',cat:'av'})];
+ const lib=[mk(0,{cat:'el'}),mk(1,{cat:'el'}),mk(2,{cat:'el'}),mk(3,{modelo:'Ponto PTCAB 2',cat:'ti'}),mk(4,{modelo:'Cabo UTP',un:'m',cat:'ti'}),mk(5,{modelo:'Cabo HDMI',un:'m',cat:'av'})];
  const img=document.createElement('canvas');img.width=1000;img.height=800;
  const cfg={pe:'2.7',h1:'0.3',h2:'1.2',via:'teto',pd:'10',sb:'2'};
  const setDom=c=>{for(const k in c){const e=document.getElementById(k);if(e)e.value=c[k]}};
