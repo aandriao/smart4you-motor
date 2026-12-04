@@ -135,6 +135,7 @@ function toHubCore(it,h){
 function placeCore(p,o){const a=o.act,r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
  const it={p:a,pt:p,qty:1,amb:o.amb,sym:o.sym||a.sym,pav:r.pav,sys:curSysOf(a)};S.items.push(it);
  if(isPT(a)){it.disc='ti';const sy=ptSys(a);if(sy)it.sys=sy}
+ if(o.inst===false)it.inst=false;if(o.prog===false)it.prog=false;
  return{item:it,pav:r.pav,novo:r.novo}}
 /* Aplica a calibracao: dois pontos em S.cal e a medida real em metros; pura, sem tela */
 function calApply(d){if(S.cal.length<2||!(d>0))return false;const[a,b]=S.cal;S.plans[S.pi].pxm=Math.hypot(a[0]-b[0],a[1]-b[1])/d;S.mode='';S.cal=[];S.items.forEach(c=>{if(isCab(c)&&(c.pl||0)===S.pi)recCab(c)});return true}
@@ -379,9 +380,9 @@ function ptLinks(o){const er=new Set(),R=ptRules();
   o.L.push({a:r.c,b:{pt:sr.pos,pav:sr.pav,label:sr.label,h:R.inD},n:sr.n,kind:'pt',sub:'dv',cats:['ti'],src:{disc:'ti',sys:sr.obj.ptns!==undefined?sr.obj.ptns:ptSys()},own:sr.obj,via:r.via,len:r.len,vert:r.vert,sob:r.sob,pd:r.pd,tot:r.tot,per:r.per,qty:r.per*sr.n,p:r.cab,man:r.man})});
  er.forEach(e=>{if(!o.warn.includes(e))o.warn.push(e)})}
 const IRL='Cabeamento IR (QA → aparelhos via NTL)',IRE='Cabos IR AC-IRE-1-FE (com programação)',IRN='Módulos NTL para controle IR',
- isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
+ isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|multi-?room|multi-?zona|multizona|mutiroom|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
  irPos=it=>{if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='CAV'?{pos:h.pt,pav:h.pav}:null}return it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:null},
- irEl=it=>isIRD(it.p)&&!!irPos(it);
+ irEl=it=>isIRD(it.p)&&it.prog!==false&&!!irPos(it);
 function irCalc(it){const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
  const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA para o cabo IR.'};
   if(!pxOf(L.pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
@@ -519,4 +520,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,irEl,isIRD}}

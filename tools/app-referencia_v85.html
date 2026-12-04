@@ -446,6 +446,7 @@ function toHubCore(it,h){
 function placeCore(p,o){const a=o.act,r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
  const it={p:a,pt:p,qty:1,amb:o.amb,sym:o.sym||a.sym,pav:r.pav,sys:curSysOf(a)};S.items.push(it);
  if(isPT(a)){it.disc='ti';const sy=ptSys(a);if(sy)it.sys=sy}
+ if(o.inst===false)it.inst=false;if(o.prog===false)it.prog=false;
  return{item:it,pav:r.pav,novo:r.novo}}
 /* Aplica a calibracao: dois pontos em S.cal e a medida real em metros; pura, sem tela */
 function calApply(d){if(S.cal.length<2||!(d>0))return false;const[a,b]=S.cal;S.plans[S.pi].pxm=Math.hypot(a[0]-b[0],a[1]-b[1])/d;S.mode='';S.cal=[];S.items.forEach(c=>{if(isCab(c)&&(c.pl||0)===S.pi)recCab(c)});return true}
@@ -925,9 +926,9 @@ function ptLinks(o){const er=new Set(),R=ptRules();
  er.forEach(e=>{if(!o.warn.includes(e))o.warn.push(e)})}
 
 const IRL='Cabeamento IR (QA → aparelhos via NTL)',IRE='Cabos IR AC-IRE-1-FE (com programação)',IRN='Módulos NTL para controle IR',
- isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
+ isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|multi-?room|multi-?zona|multizona|mutiroom|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
  irPos=it=>{if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='CAV'?{pos:h.pt,pav:h.pav}:null}return it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:null},
- irEl=it=>isIRD(it.p)&&!!irPos(it);
+ irEl=it=>isIRD(it.p)&&it.prog!==false&&!!irPos(it);
 function irCalc(it){const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
  const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA para o cabo IR.'};
   if(!pxOf(L.pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
