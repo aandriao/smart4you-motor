@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 (async()=>{const motor=fs.readFileSync(path.resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v83.html'));
+await p.goto('file://'+path.resolve(__dirname,'../tools/legado/app-v83.html'));
 const r=await p.evaluate(m=>{
  const mk=(i,o)=>Object.assign({i,marca:'M',modelo:'Mod'+i,desc:'',un:'un',sis:'Automação',prod:10,inst:1,prog:1,cp:5,ci:1,cg:1,fo:'F',es:'I. FINA',cat:['au','av','ti','el'][i%4],sym:'gen'},o||{});
  const lib=[mk(0),mk(1),mk(2),mk(3,{modelo:'Ponto PTCAB 2',cat:'ti'}),mk(4,{modelo:'Camera IP bullet',cat:'ti'}),mk(5,{modelo:'Access Point WiFi 6',cat:'ti'}),mk(6,{modelo:'Cabo UTP',un:'m',cat:'ti'})];

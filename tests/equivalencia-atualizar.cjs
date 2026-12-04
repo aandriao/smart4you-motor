@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 (async()=>{const motor=fs.readFileSync(path.resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v84.html'));
+await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v85.html'));
 const r=await p.evaluate(m=>{
  const mk=(i,o)=>Object.assign({i,marca:'M'+(i%5),modelo:'Mod'+i,desc:'d'+(i%3),un:'un',sis:'Automação',prod:100+i,inst:1,prog:1,cp:50,ci:1,cg:1,fo:'Sem fornecedor',es:'I. FINA',cat:'au',sym:'gen'},o||{});
  const ser=x=>JSON.stringify(x);

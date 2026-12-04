@@ -78,6 +78,7 @@ const isM=p=>['m','mt','mts','metro','metros'].includes(p.un.toLowerCase());
 const cv=$('#cv');
 let cx=cv.getContext('2d');
 const V={cv:{c:cv,w:cv.parentElement,z:1}};
+let pop=null,pc=null,PV=null;
 /* Leitura da biblioteca (linhas da aba “Biblioteca” → produtos); pura, sem tela */
 function parseLib(rows,hdr0){
  const hdr=(hdr0||[]).map(h=>String(h==null?'':h).replace(/\s+/g,' ').trim()),nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
@@ -89,6 +90,33 @@ function parseLib(rows,hdr0){
    cp:num(o['Preço Custo']),ci:num(o['Custo Instalação (2026)']),cg:num(o['Custo Programação (2026)']),fo:fornNorm(o[fkey]),es:estNorm(o['Estagio da Obra'])}));
  lib.forEach(p=>{p.cat=/condi[ci]*onador de energia|filtro de linha/i.test((p.modelo||'')+' '+(p.desc||''))?'el':catOf(p.sis);p.sym=symOf(p)});
  return lib}
+/* Move um item, central ou ponto de chegada para o ponto p; os cabos associados acompanham; pura, sem tela */
+function moveCore(mo,p){const old=mo.pt;S.items.forEach(c=>{if(!isCab(c)||!(c.own||c.ownHub||c.ownWp))return;if(!(mo.wp?c.ownWp===mo.id:c.own?c.own===mo.uid:c.ownHub===mo.id&&mo.type&&!mo.p))return;let bi=0,bd=1e18;c.pts.forEach((q,k)=>{const d=Math.hypot(q[0]-old[0],q[1]-old[1]);if(d<bd){bd=d;bi=k}});c.pts[bi]=p;recCab(c)});mo.pt=p}
+/* Exclui o alvo da planta (w = ponto de chegada, h = central, it = item ou cabo); pura, sem tela */
+function delCore(t){if(t.w){S.wps=S.wps.filter(x=>x!==t.w);syncOwned()}else if(t.h){S.hubs=S.hubs.filter(x=>x.id!==t.h.id);S.items=S.items.filter(i=>i.hub!==t.h.id)}else if(t.it){S.items=S.items.filter(x=>x!==t.it)}}
+/* Muda a categoria (disciplina) de um item; devolve false se ja era essa */
+function catCore(it,d){if(catI(it)===d)return false;it.disc=d;const sy=sysOf(d);it.sys=sy.length?sy[0].id:null;return true}
+/* Liga/desliga a sugestao de ponto de rede (campo 'ptn', de item ou quadro) ou de cabo CAT06 (campo 'ptc') */
+function toggleCore(o,campo){if(campo==='ptn')o.ptn=o.ptn&&o.ptn!=='no'?'no':undefined;else if(campo==='ptc')o.ptc=o.ptc==='ok'?'no':undefined}
+/* Desfaz: tira o ultimo ponto do cabo em tracado ou, sem cabo, o ultimo item visivel */
+function undoCore(){if(S.tmp.length)S.tmp.pop();else{const i=S.items.map(vis).lastIndexOf(true);if(i>=0)S.items.splice(i,1)}}
+/* Limpa o croqui inteiro (itens, cabos, centrais e pontos de chegada) */
+function clearCore(){S.lastDel=null;S.sup.clear();S.items=[];S.hubs=[];S.wps=[];S.tmp=[]}
+/* Dados para montar o menu de botao direito de um alvo de hitCore */
+function ctxInfo(t){
+ if(t.w)return{kind:'w',titulo:'Ponto de chegada — '+t.w.amb+' · '+(CATS[t.w.disc]||t.w.disc)};
+ if(t.h){const h=t.h;return{kind:'h',titulo:hubName(h)+' — '+HT[h.type].n,qa:h.type==='QA',ptnOn:!!(h.ptn&&h.ptn!=='no')}}
+ const it=t.it,own=isCab(it)&&(it.own||it.ownHub),dono=ownerOf(it);
+ return{kind:'it',titulo:it.p.marca+' '+it.p.modelo+(it.pts?' (cabo'+(dono?' de '+ownTxt(dono):' sem item associado')+')':''),cabo:!!it.pts,
+  mover:!!it.pt,rede:!!(it.pt&&isNetDev(it.p)),redeOn:!!(it.ptn&&it.ptn!=='no'),cat6:!!(it.pt&&isPT(it.p)),cat6On:it.ptc==='ok',
+  emHub:!!it.hub,ambSegueDono:!!own,amb:it.amb||'',ambientes:ambNames(),categorias:CATS,cat:catI(it)}}
+/* Aparelho solto sobre uma central: ok = o tipo de central costuma receber esse aparelho */
+function hubOk(it,h){return{ok:!HOK[h.type]||HOK[h.type](it.p),nome:hubName(h),tipo:HT[h.type].n}}
+/* Aloca o item numa central (QA, CAV ou CTI); itens iguais ja na central somam a quantidade */
+function toHubCore(it,h){
+ delete it.pt;delete it.sym;delete it.pav;it.hub=h.id;it.amb=hubName(h)+' · '+h.pav;
+ const ex=S.items.find(i=>i!==it&&i.hub===h.id&&i.p.i===it.p.i&&(i.sys||null)===(it.sys||null)&&catI(i)===catI(it)&&i.inst===it.inst&&i.prog===it.prog);
+ if(ex){ex.qty+=it.qty;S.items=S.items.filter(x=>x!==it)}}
 /* Posiciona um produto (nao cabo) no ponto clicado; pura, sem tela. o={act,amb,sym,hubPav} */
 function placeCore(p,o){const a=o.act,r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
  const it={p:a,pt:p,qty:1,amb:o.amb,sym:o.sym||a.sym,pav:r.pav,sys:curSysOf(a)};S.items.push(it);
@@ -105,6 +133,27 @@ const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).sli
 const wpFor=(amb,pav,disc)=>!amb||!disc?null:(S.wps||[]).find(w=>w.amb===amb&&w.disc===disc&&String(w.pav||'Térreo').toLowerCase()===String(pav||'Térreo').toLowerCase())||null,
  wpLen=(a,b,wp,man)=>{const d=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]);return wp?d(a,wp.pt)+d(wp.pt,b):d(a,b)},
  viaTx=r=>r&&r.via?' (inclui a passagem pelo ponto de chegada de '+esc(r.via.amb)+' · '+(CATS[r.via.disc]||r.via.disc)+')':'';
+const ambNames=()=>[...new Set(S.items.filter(i=>!isCab(i)&&!i.hub&&i.amb).map(i=>i.amb).concat(S.ambs||[],(S.proj&&S.proj.rooms||[]).map(r=>r.n),$('#amb').value.trim()?[$('#amb').value.trim()]:[]))].sort((a,b)=>a.localeCompare(b,'pt'));
+function findOwner(pt){let best=null,bd=32;
+ S.items.forEach(i=>{if(isCab(i)||!i.pt)return;const d=Math.hypot(i.pt[0]-pt[0],i.pt[1]-pt[1]);if(d<bd){bd=d;best=i}});
+ S.hubs.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});S.wps.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});return best}
+function syncOwned(){S.items=S.items.filter(c=>!orph(c));
+ S.items.forEach(c=>{if(!isCab(c)||!(c.own||c.ownHub||c.ownWp))return;const o=ownerOf(c);if(c.ownWp){c.amb=o.amb;c.disc=o.disc}else if(c.own){c.amb=o.amb||'';c.disc=catI(o);c.sys=o.sys||null}else c.amb=hubName(o)+' · '+o.pav})}
+function recCab(c){const px=c.pts.reduce((a,q,i)=>i?a+Math.hypot(q[0]-c.pts[i-1][0],q[1]-c.pts[i-1][1]):0,0);const sc=(S.plans[c.pl||0]||S.plans[0]).pxm;if(!sc)return;c.len=px/sc;c.qty=Math.ceil((c.len+c.vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0))}
+/* Fecha o cabo que esta sendo tracado (S.tmp) e o lanca em S.items; pura, sem tela. o={act,amb} */
+function finCore(o){
+ if(S.tmp.length<2){S.tmp=[];return{vazio:true}}
+ let px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
+ const pe=+$('#pe').value||0,h1=+$('#h1').value||0,h2=+$('#h2').value||0,teto=$('#via').value==='teto';
+ if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
+ const len=px/S.plans[S.pi].pxm,vert=teto?Math.max(pe-h1,0)+Math.max(pe-h2,0):Math.abs(h1-h2),
+  qty=Math.ceil((len+vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0));
+ const cab={p:o.act,pts:S.tmp,pl:S.pi,len,vert,qty,amb:o.amb,sys:curSysOf(o.act)},ow=findOwner(S.tmp[S.tmp.length-1])||findOwner(S.tmp[0]);
+ if(ow){if(ow.wp){cab.ownWp=ow.id;cab.disc=ow.disc}else if(ow.type&&!ow.p)cab.ownHub=ow.id;else{cab.own=uidOf(ow);cab.disc=catI(ow);cab.sys=ow.sys||null}cab.amb=ownAmb(ow)}
+ S.items.push(cab);S.tmp=[];syncOwned();
+ return{cab,len,vert,qty,ow,donoTxt:ow?ownTxt(ow):'',sisTxt:cab.sys?sysName(cab.sys):''}}
+/* Acrescenta um ponto ao cabo em tracado; exige escala calibrada */
+function cabPtCore(p){if(!S.plans[S.pi].pxm)return{err:'Calibre a escala antes de medir cabos.'};S.tmp.push(p);return{}}
 function render(c){
  const W=S.img?S.img.width:cv.width,H=S.img?S.img.height:cv.height;if(c!==cv&&(c.width!==W||c.height!==H)){c.width=W;c.height=H}
  cx=c.getContext('2d');const k=c._k||Math.min(Math.max(cv.width/(c.clientWidth||cv.width),.4),25);cx.clearRect(0,0,W,H);
@@ -122,6 +171,16 @@ function render(c){
  if(S.drag&&!cx.canvas._pr){const d=S.drag,it=d.it;if(d.h){cx.strokeStyle='#16a34a';cx.lineWidth=3*k;cx.strokeRect(d.h.pt[0]-20*k,d.h.pt[1]-16*k,40*k,32*k)}cx.save();cx.globalAlpha=.75;sym(cx,it.sym||it.p.sym,d.p[0],d.p[1],k,CC[catI(it)]||CC[''],.66);cx.restore()}
  if(S.cal.length&&!cx.canvas._pr){S.cal.forEach(q=>{cx.beginPath();cx.arc(q[0],q[1],6*k,0,7);cx.fillStyle='#0a8f5a';cx.fill()});if(S.cal.length>1)L(S.cal,'#0a8f5a',1)}
 }
+/* Edição de itens no croqui: botão direito (Windows) ou clique com dois dedos (Mac) */
+/* O que existe sob o ponto (x,y) da imagem; k = pixels da imagem por pixel da tela; L = retangulo da legenda; pura, sem tela */
+function hitCore(x,y,k,L){const dd=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l)):0;return Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy)};
+ if(S.leg.on&&L&&x>=L.x&&x<=L.x+L.w&&y>=L.y&&y<=L.y+L.h)return null
+ for(let i=S.wps.length-1;i>=0;i--){const w=S.wps[i];if(plOf(w.pav)!==S.pi)continue;if(Math.hypot(x-w.pt[0],y-w.pt[1])<=12*k)return{w}}
+ for(let i=S.hubs.length-1;i>=0;i--){const h=S.hubs[i];if(visH(h)&&Math.abs(x-h.pt[0])<=15*k&&Math.abs(y-h.pt[1])<=12*k)return{h}}
+ for(let i=S.items.length-1;i>=0;i--){const it=S.items[i];if(!vis(it))continue;
+  if(it.pt&&Math.hypot(x-it.pt[0],y-it.pt[1])<=11*k)return{it};
+  if(it.pts)for(let j=1;j<it.pts.length;j++)if(dd([x,y],it.pts[j-1],it.pts[j])<=9*k)return{it}}
+ return null}
 function legModel(){
  const E=[],idx=new Map();
  S.items.filter(i=>(i.pt||i.pts)&&vis(i)).sort((a,b)=>(O[catI(a)]??3)-(O[catI(b)]??3)||(a.p.marca+a.p.modelo).localeCompare(b.p.marca+b.p.modelo)).forEach(i=>{
@@ -180,6 +239,11 @@ function budgetCore(AL){const g={};
  return{rows:rows0,T,SD,SS,SA}}
 const HT={QA:{n:'Quadro de automação',c:'au'},CAV:{n:'Central de áudio e vídeo',c:'av'},CTI:{n:'Central de TI',c:'ti'}};
 const visH=h=>(!S.cat||HT[h.type].c===S.cat)&&plOf(h.pav)===S.pi,hubName=h=>h.label||h.type+'-'+h.n,txt=p=>(p.modelo+' '+p.desc).toLowerCase();
+const EXC=/keypad|touch|pulsador|wi-?fi|sensor|teclas|teclado|persiana|cortina|trilho|motor|controle remoto/;
+const HOK={
+ QA:p=>p.cat==='au'&&!EXC.test(txt(p)),
+ CAV:p=>(p.cat==='av'||p.cat===''||p.cat==='el')&&/receiver|amplific|multi-?room|mutiroom|apple tv|decoder|stream|matri[zx]|player|blu-?ray|dvd|processador|pr[ée]-?amp|condicionador|\bdac\b|downmixer|extrator|\brack\b|no-?break|distribuidor|splitter|conversor/.test(txt(p)),
+ CTI:p=>(p.cat==='ti'&&['switch','nvr','rack','gen'].includes(p.sym)&&!/c[âa]mera|camera/.test(txt(p)))||/switch|roteador|router|\bnvr\b|\bdvr\b|gravador|patch|firewall|servidor|pabx|\bdio\b|voice|no-?break/.test(txt(p))};
 function hubDraw(g,h,k){
  const c=CC[HT[h.type].c],n=S.items.filter(i=>i.hub===h.id).reduce((a,i)=>a+i.qty,0);
  g.save();g.translate(h.pt[0],h.pt[1]);const u=.75*k;g.scale(u,u);
@@ -394,4 +458,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore}}

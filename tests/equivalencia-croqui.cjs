@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const fs=require('fs'),path=require('path
 (async()=>{const motor=fs.readFileSync(path.resolve(__dirname,'../src/motor.generated.mjs'),'utf8').replace('export function createMotor','function createMotor');
 const proj=JSON.parse(fs.readFileSync(path.resolve(__dirname,'projeto-teste.orcamento.json'),'utf8'));
 const b=await chromium.launch();const p=await b.newPage();const er=[];p.on('pageerror',e=>er.push(e.message));
-await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v84.html'));
+await p.goto('file://'+path.resolve(__dirname,'../tools/app-referencia_v85.html'));
 const r=await p.evaluate(([m,d])=>{
  const img=document.createElement('canvas');img.width=900;img.height=600;const g=img.getContext('2d');g.fillStyle='#f4efe6';g.fillRect(0,0,900,600);g.strokeStyle='#444';g.strokeRect(40,40,820,520);
  const out=[];
