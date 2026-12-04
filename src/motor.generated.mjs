@@ -140,21 +140,31 @@ function findOwner(pt){let best=null,bd=32;
 function syncOwned(){S.items=S.items.filter(c=>!orph(c));
  S.items.forEach(c=>{if(!isCab(c)||!(c.own||c.ownHub||c.ownWp))return;const o=ownerOf(c);if(c.ownWp){c.amb=o.amb;c.disc=o.disc}else if(c.own){c.amb=o.amb||'';c.disc=catI(o);c.sys=o.sys||null}else c.amb=hubName(o)+' · '+o.pav})}
 function recCab(c){const px=c.pts.reduce((a,q,i)=>i?a+Math.hypot(q[0]-c.pts[i-1][0],q[1]-c.pts[i-1][1]):0,0);const sc=(S.plans[c.pl||0]||S.plans[0]).pxm;if(!sc)return;c.len=px/sc;c.qty=Math.ceil((c.len+c.vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0))}
+/* PT AV: ponto de previsao futura (cabo chega, sem produto na ponta). Sempre disciplina Audio e Video. */
+const isPtAv=p=>/^pt\s*(rede\s*)?av\s*\d*$/i.test((p.modelo||'').trim());
+function ptAvProd(){const L=S.lib.filter(isPtAv);if(!L.length)return null;const n=S.items.filter(i=>!isCab(i)&&isPtAv(i.p)).reduce((a,i)=>a+(i.qty||1),0);
+ return L.find(p=>n+1<=10?/\d*1$/.test((p.modelo||'').trim())&&!/10$/.test((p.modelo||'').trim()):/10$/.test((p.modelo||'').trim()))||L[0]}
+function ptAvCore(p,o){o=o||{};const a=ptAvProd();if(!a)return{err:'Produto PT AV não encontrado na planilha. Cadastre "PT AV" (ponto de previsão de áudio e vídeo) na biblioteca.'};
+ const r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
+ const it={p:a,pt:p,qty:1,amb:o.amb||'',sym:a.sym,pav:r.pav,sys:curSysOf(a),disc:'av',prev:(o.prev||'').trim()};S.items.push(it);return{item:it,pav:r.pav,novo:r.novo}}
 /* Fecha o cabo que esta sendo tracado (S.tmp) e o lanca em S.items; pura, sem tela. o={act,amb} */
 function finCore(o){
  if(S.tmp.length<2){S.tmp=[];return{vazio:true}}
  let px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  const pe=+$('#pe').value||0,h1=+$('#h1').value||0,h2=+$('#h2').value||0,teto=$('#via').value==='teto';
  if(!S.plans[S.pi].pxm)return{err:'Calibre a escala desta planta antes de lançar cabos.'};
- const aEnd=anchorAt(S.tmp[S.tmp.length-1]),aIni=anchorAt(S.tmp[0]);
- if(!aIni||!aEnd)return{err:'O cabo deve terminar em um produto, central, ponto de chegada ou prumada (e começar em um). Clique no ponto final sobre um deles ou desfaça o último ponto.'};
+ let aEnd=anchorAt(S.tmp[S.tmp.length-1]);const aIni=anchorAt(S.tmp[0]);
+ if(!aIni)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada.'};
+ if(!aEnd){const fim=S.tmp[S.tmp.length-1];
+  if(!o.ptav)return{err:'O cabo termina em um ponto sem produto. Para lançar, o sistema sugere um PT AV (ponto de previsão futura de áudio e vídeo) neste ponto.',sugerirPtAv:true,pt:fim,prod:ptAvProd()?ptAvProd().modelo:null,prodOk:!!ptAvProd()};
+  const r=ptAvCore(fim,{amb:o.amb,prev:o.ptav.prev,hubPav:o.ptav.hubPav});if(r.err)return{err:r.err};aEnd=anchorAt(fim)||{pt:fim}}
  S.tmp[0]=aIni.pt;S.tmp[S.tmp.length-1]=aEnd.pt;
  px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  const len=px/S.plans[S.pi].pxm,vert=teto?Math.max(pe-h1,0)+Math.max(pe-h2,0):Math.abs(h1-h2),
   qty=Math.ceil((len+vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0));
  const cab={p:o.act,pts:S.tmp,pl:S.pi,len,vert,qty,amb:o.amb,sys:curSysOf(o.act)},ow=findOwner(S.tmp[S.tmp.length-1])||findOwner(S.tmp[0]);
- if(ow){if(ow.wp){cab.ownWp=ow.id;cab.disc=ow.disc}else if(ow.type&&!ow.p)cab.ownHub=ow.id;else{cab.own=uidOf(ow);cab.disc=catI(ow);cab.sys=ow.sys||null}cab.amb=ownAmb(ow)}
+ if(ow){if(ow.wp){cab.ownWp=ow.id;cab.disc=ow.disc}else if(ow.type&&!ow.p)cab.ownHub=ow.id;else{cab.own=uidOf(ow);cab.disc=catI(ow);cab.sys=ow.sys||null}cab.amb=ownAmb(ow);if(ow.prev)cab.prev=ow.prev}
  S.items.push(cab);S.tmp=[];syncOwned();
  return{cab,len,vert,qty,ow,donoTxt:ow?ownTxt(ow):'',sisTxt:cab.sys?sysName(cab.sys):''}}
 /* Acrescenta um ponto ao cabo em tracado; exige escala calibrada */
@@ -471,4 +481,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd}}
