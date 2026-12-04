@@ -13,6 +13,8 @@ const pjTier=a=>{const i=PJT.findIndex(x=>a<=x);return i<0?5:i};
 function projCalc(){const P=S.proj,cnt={};PJN.forEach(([k])=>{cnt[k]=P.rooms.reduce((a,r)=>a+(!r.na&&r.f&&r.f[k]?1:0),0)});
  const sub=PJN.reduce((a,[k])=>a+cnt[k]*(+P.pr[k]||0),0),val=sub*(+P.mk||0),ti=pjTier(+P.area||0),t=k=>P[k]?(+P.tier[k][ti]||0):0,rede=t('rede'),pabx=t('pabx'),cam=t('cam'),raw=val+rede+pabx+cam;
  return{cnt,sub,val,ti,rede,pabx,cam,raw,total:raw>0?Math.max(raw,+P.min||0):0}}
+/* Escopo do projeto executivo para a proposta (sem tela): colunas, ambientes marcados, N/A, complementares e valor */
+function projEscopo(){const P=S.proj,c=projCalc();return{cols:PJN.map(([k,n])=>({k,n})),rooms:(P.rooms||[]).map(r=>({n:r.n,na:!!r.na,f:PJN.reduce((o,[k])=>{o[k]=!r.na&&!!(r.f&&r.f[k]);return o},{})})),cnt:c.cnt,na:(P.rooms||[]).filter(r=>r.na).map(r=>r.n),rede:!!P.rede,pabx:!!P.pabx,cam:!!P.cam,total:c.total}}
 const pjLib=()=>S.lib.find(p=>/projeto t[ée]cnico/i.test(p.modelo||'')&&/smart4you/i.test(p.marca||''));
 function projItem(){const P=S.proj,lp=pjLib();if(!P.on||!lp||S.sup.has('||'+lp.i+'|prj'))return null;const c=projCalc();if(!(c.total>0))return null;
  const p=Object.assign({},lp,{prod:+c.total.toFixed(2),cp:+(c.total/3).toFixed(2),inst:0,prog:0,ci:0,cg:0,desc:'Projeto técnico — '+P.rooms.filter(r=>!r.na).length+' ambiente(s)'});
@@ -536,4 +538,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,irEl,isIRD}}

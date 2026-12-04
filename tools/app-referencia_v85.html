@@ -204,6 +204,8 @@ const pjTier=a=>{const i=PJT.findIndex(x=>a<=x);return i<0?5:i};
 function projCalc(){const P=S.proj,cnt={};PJN.forEach(([k])=>{cnt[k]=P.rooms.reduce((a,r)=>a+(!r.na&&r.f&&r.f[k]?1:0),0)});
  const sub=PJN.reduce((a,[k])=>a+cnt[k]*(+P.pr[k]||0),0),val=sub*(+P.mk||0),ti=pjTier(+P.area||0),t=k=>P[k]?(+P.tier[k][ti]||0):0,rede=t('rede'),pabx=t('pabx'),cam=t('cam'),raw=val+rede+pabx+cam;
  return{cnt,sub,val,ti,rede,pabx,cam,raw,total:raw>0?Math.max(raw,+P.min||0):0}}
+/* Escopo do projeto executivo para a proposta (sem tela): colunas, ambientes marcados, N/A, complementares e valor */
+function projEscopo(){const P=S.proj,c=projCalc();return{cols:PJN.map(([k,n])=>({k,n})),rooms:(P.rooms||[]).map(r=>({n:r.n,na:!!r.na,f:PJN.reduce((o,[k])=>{o[k]=!r.na&&!!(r.f&&r.f[k]);return o},{})})),cnt:c.cnt,na:(P.rooms||[]).filter(r=>r.na).map(r=>r.n),rede:!!P.rede,pabx:!!P.pabx,cam:!!P.cam,total:c.total}}
 const pjLib=()=>S.lib.find(p=>/projeto t[ée]cnico/i.test(p.modelo||'')&&/smart4you/i.test(p.marca||''));
 const naRooms=()=>(S.proj.rooms||[]).filter(r=>r.na).map(r=>r.n);
 function naBlock(){const l=naRooms();if(!l.length)return '';return '<div style="margin-top:14pt;border:2px solid #b42318;padding:8pt 10pt;break-inside:avoid"><div style="font-weight:700;color:#b42318;margin-bottom:4pt">AMBIENTES NÃO CONTEMPLADOS (N/A)</div><div class="tx">Os ambientes abaixo estão <b>desconsiderados em sua plenitude</b> nesta proposta de automação: não possuem projeto, equipamentos, cabeamento ou serviços de automação, áudio e vídeo, TI ou câmeras previstos neste orçamento.</div><div class="tx"><b>'+l.map(esc).join(' · ')+'</b></div></div>'}

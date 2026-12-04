@@ -97,4 +97,6 @@ const dl=M.trocarCore([swL],rcv,'av');t('troca com cabo antigo pede decisao (ori
 const dl2=M.trocarCore([swL],rcv,'av',{});t('cabo antigo: troca switch->receiver sinaliza ponto de rede onde deveria ser PT AV',dl2.revisar.length===1&&dl2.revisar[0].classeOrigem==='av');
 S.items=[{uid:'swM',p:sw,pt:[3,2],pav:'Térreo'},{p:lib[0],pts:[[1,1],[300,0]],len:6,vert:0,qty:6}];
 t('cabo antigo sem ponta de destino ganha so a origem',M.inferirLegados()===1&&S.items[1].orig==='swM'&&!S.items[1].own&&M.inferirLegados()===0);
+S.proj={on:true,rooms:[{n:'Sala',f:{ht:true,luz:true}},{n:'Garagem',na:true}],pr:{},mk:1,min:0,area:0,tier:{rede:[],pabx:[],cam:[]},rede:true};
+const pe=M.projEscopo();t('projEscopo: colunas, marcados, N/A e complementares',pe.cols.length===8&&pe.rooms[0].f.ht&&!pe.rooms[0].f.som&&pe.na[0]==='Garagem'&&pe.rooms[1].f.ht===false&&pe.rede&&!pe.pabx&&pe.cnt.ht===1);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
