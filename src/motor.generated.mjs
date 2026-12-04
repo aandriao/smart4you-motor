@@ -239,7 +239,7 @@ function render(c){
  cx=c.getContext('2d');const k=c._k||Math.min(Math.max(cv.width/(c.clientWidth||cv.width),.4),25);cx.clearRect(0,0,W,H);
  if(S.img)cx.drawImage(S.img,0,0);else{cx.fillStyle='#e7ecf2';cx.fillRect(0,0,W,H);cx.fillStyle='#5d6b7a';cx.font=(18*k)+'px system-ui';cx.fillText('Carregue uma planta baixa para começar',30*k,50*k)}
  const L=(pts,c,d)=>{cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=c;cx.lineWidth=3*k;cx.setLineDash(d?[8*k,6*k]:[]);cx.stroke();cx.setLineDash([])};
- const LM=legModel();
+ const LM=legModel(!!c._nocab);
  S.items.filter(vis).forEach(it=>{const c=CC[catI(it)]||CC[''];if(it.pts){if(cx.canvas._nocab)return;L(it.pts,c);const m=it.pts[Math.floor(it.pts.length/2)];lab(m,(it._n?it._n+': ':'')+it.len.toFixed(1)+' + '+it.vert.toFixed(1)+' m',k,c)}
   else if(it.pt){sym(cx,it.sym||it.p.sym,it.pt[0],it.pt[1],k,c,.66);if(it._n)lab([it.pt[0]+9*k,it.pt[1]-7*k],String(it._n),k*.75,c)}});
  if(S.tmp.length&&!cx.canvas._pr)L(S.tmp,CC[S.act&&S.act.cat]||CC[''],1);
@@ -261,9 +261,9 @@ function hitCore(x,y,k,L){const dd=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=d
   if(it.pt&&Math.hypot(x-it.pt[0],y-it.pt[1])<=11*k)return{it};
   if(it.pts)for(let j=1;j<it.pts.length;j++)if(dd([x,y],it.pts[j-1],it.pts[j])<=9*k)return{it}}
  return null}
-function legModel(){
+function legModel(nc){
  const E=[],idx=new Map();
- S.items.filter(i=>(i.pt||i.pts)&&vis(i)).sort((a,b)=>(O[catI(a)]??3)-(O[catI(b)]??3)||(a.p.marca+a.p.modelo).localeCompare(b.p.marca+b.p.modelo)).forEach(i=>{
+ S.items.filter(i=>(i.pt||(i.pts&&!nc))&&vis(i)).sort((a,b)=>(O[catI(a)]??3)-(O[catI(b)]??3)||(a.p.marca+a.p.modelo).localeCompare(b.p.marca+b.p.modelo)).forEach(i=>{
   const key=(i.pts?'c':'s')+'|'+i.p.i+'|'+catI(i)+'|'+(i.sym||'');let e=idx.get(key);
   if(!e){e={n:E.length+1,kind:i.pts?'cab':'it',sym:i.sym||i.p.sym,c:CC[catI(i)]||CC[''],p:i.p,q:0,m:0};E.push(e);idx.set(key,e)}
   e.q+=i.pts?1:i.qty;if(i.pts)e.m+=i.len+i.vert;i._n=e.n});
@@ -538,4 +538,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,legModel,irEl,isIRD}}
