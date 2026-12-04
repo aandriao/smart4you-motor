@@ -71,4 +71,8 @@ const rm=M.trocarCore([swIt],rcv,'av',{});t('manter: produto trocado, cabo fica 
 const rx=M.trocarCore([swIt],sw,'ti',{[cuid]:'remover'});t('remover: cabo some',rx.ok&&rx.removidos===1&&!S.items.some(i=>i.pts));
 S.items=S.items.filter(i=>!i.pts);S.cfg.via='teto';S.cfg.pe='';const nI=S.items.length;S.tmp=[[0,0],[300,300],[900,900]];
 const rpe=M.finCore({act:lib[0],amb:'',ptav:{prev:'x'},ponto:{}});t('pe direito vazio recusa ANTES de criar ponto',!!rpe.err&&/pé direito/.test(rpe.err)&&S.items.length===nI);
+S.cfg.pe='2.8';S.items=S.items.filter(i=>!i.pts);S.wps=[{id:'w9',wp:true,amb:'Sala',disc:'ti',pav:'Térreo',pt:[800,100]}];S.pavs['Térreo']={pl:0,shaft:[900,900]};S.tmp=[];
+t('primeiro ponto em ponto de chegada recusado',!!M.cabPtCore([800,100]).err&&S.tmp.length===0);
+t('primeiro ponto em prumada recusado',!!M.cabPtCore([900,900]).err&&S.tmp.length===0);
+S.tmp=[[800,100],[500,500]];const rw0=M.finCore({act:lib[0],amb:''});t('finCore saindo de ponto de chegada recusado',!!rw0.err&&/sair de um produto/.test(rw0.err)&&!S.items.some(i=>i.pts));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

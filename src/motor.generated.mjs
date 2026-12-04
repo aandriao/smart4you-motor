@@ -173,7 +173,8 @@ function finCore(o){
  if(!S.plans[S.pi].pxm)return{err:'Calibre a escala desta planta antes de lançar cabos.'};
  if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  let aEnd=anchorAt(S.tmp[S.tmp.length-1]);const aIni=anchorAt(S.tmp[0]);
- if(!aIni)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada.'};
+ if(!aIni)return{err:'O cabo deve sair de um produto (ou de uma central, escolhendo o produto de origem).'};
+ if(aIni.k==='wp'||aIni.k==='shaft'||(aIni.k==='prod'&&ptCls(aIni.o.p)))return{err:'O cabo deve sair de um produto (equipamento), não de um ponto de chegada, prumada ou ponto de cabeamento. Comece no produto de origem; pontos de chegada e prumadas servem de passagem ou destino.'};
  let oItem=null;
  if(aIni.k==='prod')oItem=aIni.o;
  else if(aIni.k==='hub'){const res=S.items.filter(i=>!isCab(i)&&i.hub===aIni.o.id);
@@ -206,7 +207,7 @@ function anchorAt(pt){let best=null,bd=32;const t=(o,q,k)=>{if(!q)return;const d
  S.wps.forEach(w=>{if(plOf(w.pav)===S.pi)t(w,w.pt,'wp')});
  Object.keys(S.pavs||{}).forEach(n=>{const v=S.pavs[n];if(v&&v.shaft&&plOf(n)===S.pi)t(v,v.shaft,'shaft')});return best}
 function cabPtCore(p){if(!S.plans[S.pi].pxm)return{err:'Calibre a escala antes de medir cabos.'};
- if(!S.tmp.length){const a=anchorAt(p);if(!a)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada. Clique sobre um deles.'};p=a.pt}
+ if(!S.tmp.length){const a=anchorAt(p);if(!a||!(a.k==='hub'||(a.k==='prod'&&!ptCls(a.o.p))))return{err:'O cabo deve sair de um produto (equipamento) ou de uma central. Clique sobre o produto de origem; pontos de chegada, prumadas e pontos de cabeamento não servem de origem.'};p=a.pt}
  S.tmp.push(p);return{}}
 function render(c){
  const W=S.img?S.img.width:cv.width,H=S.img?S.img.height:cv.height;if(c!==cv&&(c.width!==W||c.height!==H)){c.width=W;c.height=H}
