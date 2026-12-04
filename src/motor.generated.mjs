@@ -166,9 +166,9 @@ function finCore(o){
  if(cls){const kc=aEnd&&aEnd.k==='prod'?ptCls(aEnd.o.p):null;
   if(kc&&kc!==cls)return{err:'Este cabo sai de '+(aIni.k==='hub'?hubName(aIni.o):aIni.o.p.modelo)+' e deve terminar em '+PTNOME[cls]+', não em '+PTNOME[kc]+'.'};
   if(kc===cls)epItem=aEnd.o;
-  else if(!(aEnd&&(aEnd.k==='hub'||aEnd.k==='wp'||aEnd.k==='shaft'))){const pr=ptProd(cls);
-   if(!o.ponto)return{err:'Este cabo deve terminar em '+PTNOME[cls]+'. O sistema sugere criar o ponto '+(aEnd&&aEnd.k==='prod'?'junto ao produto de destino':'neste local')+'.',sugerirPonto:true,cls,pt:aEnd?aEnd.pt:fim,prod:pr?pr.modelo:null,prodOk:!!pr,sobre:aEnd&&aEnd.k==='prod'?aEnd.o.p.modelo:null,sugerirPtAv:cls==='av'};
-   const r=ptCore2(cls,aEnd?aEnd.pt:fim,{amb:o.amb,prev:o.ponto.prev,hubPav:o.ponto.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}}
+  else if(!aEnd){const pr=ptProd(cls);
+   if(!o.ponto)return{err:'Este cabo deve terminar em '+PTNOME[cls]+'. O sistema sugere criar o ponto neste local.',sugerirPonto:true,cls,pt:fim,prod:pr?pr.modelo:null,prodOk:!!pr,sobre:null,sugerirPtAv:cls==='av'};
+   const r=ptCore2(cls,fim,{amb:o.amb,prev:o.ponto.prev,hubPav:o.ponto.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}}
  else if(!aEnd){/* origem sem classe: ponta solta sugere PT AV */
   if(!o.ptav&&!o.ponto)return{err:'O cabo termina em um ponto sem produto. Para lançar, o sistema sugere um PT AV (ponto de previsão futura de áudio e vídeo) neste ponto.',sugerirPtAv:true,sugerirPonto:true,cls:'av',pt:fim,prod:ptAvProd()?ptAvProd().modelo:null,prodOk:!!ptAvProd()};
   const pv=o.ponto||o.ptav,r=ptCore2('av',fim,{amb:o.amb,prev:pv.prev,hubPav:pv.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}
