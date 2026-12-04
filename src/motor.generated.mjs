@@ -22,6 +22,12 @@ const pk=n=>String(n||'Térreo').toLowerCase().trim(),pavKey=n=>Object.keys(S.pa
  lvlOf=n=>{const k=pavKey(n);if(!k)return 0;const r=S.pavs[k];return r.lvl!==null&&r.lvl!==undefined&&r.lvl!==''&&!isNaN(+r.lvl)?+r.lvl:Object.keys(S.pavs).indexOf(k)},
  lvlD=(a,b)=>pk(a)===pk(b)?0:Math.max(1,Math.abs(lvlOf(a)-lvlOf(b))),
  plIt=it=>it.pts?(it.pl||0):plOf(it.pav),inPl=it=>(it.pt||it.pts)?plIt(it)===S.pi:true;
+function pavAt(p){let best=null,ba=1e18;Object.keys(S.pavs).forEach(n=>{const r=S.pavs[n];if(r.pl!==S.pi||!r.reg)return;const[x0,y0,x1,y1]=r.reg;if(p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1){const a=(x1-x0)*(y1-y0);if(a<ba){ba=a;best=n}}});return best}
+/* Em qual pavimento cai um ponto clicado (area marcada, campo Pavimento ou Terreo); pura, sem tela */
+function placePavCore(p,hp){let n=pavAt(p)||String(hp==null?'':hp).trim()||'Térreo';const k=pavKey(n);let novo=false;
+ if(k){if(S.pavs[k].pl!==S.pi)return{err:'O pavimento “'+k+'” pertence a “'+S.plans[S.pavs[k].pl].label+'”. Troque a planta ativa ou digite outro pavimento no campo “Pavimento”.'};n=k}
+ else{S.pavs[n]={pl:S.pi,reg:null,shaft:null,lvl:null};novo=true}
+ return{pav:n,novo}}
 function xLen(a,pa,b,pb,wp,man){
  const dm=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]),sa=pxOf(pa),sb=pxOf(pb),miss=[];
  if(!sa||!sb)return{err:'Calibre a escala da planta “'+S.plans[plOf(!sa?pa:pb)].label+'” para calcular o cabo.',miss};
@@ -83,6 +89,13 @@ function parseLib(rows,hdr0){
    cp:num(o['Preço Custo']),ci:num(o['Custo Instalação (2026)']),cg:num(o['Custo Programação (2026)']),fo:fornNorm(o[fkey]),es:estNorm(o['Estagio da Obra'])}));
  lib.forEach(p=>{p.cat=/condi[ci]*onador de energia|filtro de linha/i.test((p.modelo||'')+' '+(p.desc||''))?'el':catOf(p.sis);p.sym=symOf(p)});
  return lib}
+/* Posiciona um produto (nao cabo) no ponto clicado; pura, sem tela. o={act,amb,sym,hubPav} */
+function placeCore(p,o){const a=o.act,r=placePavCore(p,o.hubPav);if(r.err)return{err:r.err};
+ const it={p:a,pt:p,qty:1,amb:o.amb,sym:o.sym||a.sym,pav:r.pav,sys:curSysOf(a)};S.items.push(it);
+ if(isPT(a)){it.disc='ti';const sy=ptSys(a);if(sy)it.sys=sy}
+ return{item:it,pav:r.pav,novo:r.novo}}
+/* Aplica a calibracao: dois pontos em S.cal e a medida real em metros; pura, sem tela */
+function calApply(d){if(S.cal.length<2||!(d>0))return false;const[a,b]=S.cal;S.plans[S.pi].pxm=Math.hypot(a[0]-b[0],a[1]-b[1])/d;S.mode='';S.cal=[];return true}
 const nuid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3),uidOf=it=>it.uid||(it.uid=nuid()),
  isCab=c=>!!c.pts&&Array.isArray(c.pts),
  ownerOf=c=>c.ownWp?(S.wps.find(w=>w.id===c.ownWp)||null):c.own?(S.items.find(i=>i.uid===c.own&&!isCab(i))||null):c.ownHub?(S.hubs.find(h=>h.id===c.ownHub)||null):null,
@@ -306,6 +319,7 @@ function ipPlan(){const m={},warn=new Set();
  return{m,warn:[...warn]}}
 function sysOf(d){return S.sys.filter(x=>x.disc===d)}
 function sysName(id){const x=S.sys.find(y=>y.id===id);return x?x.name:''}
+function curSysOf(a){const d=a&&a.cat;if(!d)return null;const v=S.pick[d];return S.sys.some(x=>x.id===v)?v:null}
 const pcv=id=>Math.max(0,+$(id).value||0),pctf=n=>(n*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',
  mcls=v=>v<0?'neg':'pos',afac=(im,n)=>{if(n<=0)return 1;let a=0;for(let k=1;k<=n;k++)a+=1/Math.pow(1+im,k);return a/n};
 /* Núcleo financeiro (sem tela): P = {imp,car,sel,ent,par,ven,arq,altE (em %, entrada em R$), keep:'pct'|'val'} */
@@ -380,4 +394,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore}}

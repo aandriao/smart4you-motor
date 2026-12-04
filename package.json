@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "extrair": "node tools/extract.cjs tools/app-referencia_v83.html '[\"budgetCore\", \"projCalc\", \"projItem\", \"computeLinks\", \"linkItems\", \"parseLib\", \"marginCore\", \"cmpMap\", \"cmpDiff\", \"cmpTot\", \"purchList\", \"purchCore\", \"propBlocks\", \"syCore\", \"scopeCore\", \"pjPack\", \"pjRestore\", \"render\", \"pjUpdCore\"]' src/motor.generated.mjs",
+    "extrair": "node tools/extract.cjs tools/app-referencia_v84.html '[\"budgetCore\", \"projCalc\", \"projItem\", \"computeLinks\", \"linkItems\", \"parseLib\", \"marginCore\", \"cmpMap\", \"cmpDiff\", \"cmpTot\", \"purchList\", \"purchCore\", \"propBlocks\", \"syCore\", \"scopeCore\", \"pjPack\", \"pjRestore\", \"render\", \"pjUpdCore\", \"placeCore\", \"calApply\", \"placePavCore\"]' src/motor.generated.mjs",
     "teste": "node tests/equivalencia-orcamento.cjs && node tests/equivalencia-cabeamento.cjs && node tests/equivalencia-planilha.cjs && node tests/equivalencia-margens.cjs && node tests/equivalencia-proposta.cjs && node tests/equivalencia-croqui.cjs && node tests/equivalencia-atualizar.cjs"
   }
 }
