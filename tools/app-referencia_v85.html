@@ -412,7 +412,13 @@ function cabosDe(its){const u=new Set(its.map(uidOf));return S.items.filter(c=>i
 function trocarCore(its,np,d,dec){const cb=cabosDe(its);if(cb.length&&!dec)return{decidir:true,cabos:cb};dec=dec||{};
  its.forEach(it=>{it.disc=d;it.p=np;if(it.pt)it.sym=np.sym});
  let rem=0,troc=0;cb.forEach(x=>{const c=S.items.find(i=>i.uid===x.uid),v=dec[x.uid];if(!c||!v||v==='manter')return;if(v==='remover'){S.items=S.items.filter(i=>i!==c);rem++}else if(v.p){c.p=v.p;recCab(c);troc++}});
- syncOwned();return{ok:true,removidos:rem,trocados:troc,mantidos:cb.length-rem-troc}}
+ syncOwned();return{ok:true,removidos:rem,trocados:troc,mantidos:cb.length-rem-troc,revisar:cabosARevisar()}}
+/* Cabos cujo destino e um ponto (PTCAB/PTAUTOM/PT AV) de classe diferente da classe do produto de origem (ex.: switch trocado por receiver) */
+function cabosARevisar(){const r=[];S.items.forEach(c=>{if(!isCab(c)||!c.orig||!c.own)return;const o=origOf(c),d=ownerOf(c);if(!o||!d||d.wp||d.type&&!d.p)return;const cl=origCls(o),dc=ptCls(d.p);if(cl&&dc&&dc!==cl)r.push({uid:uidOf(c),origem:o.p.modelo,classeOrigem:cl,destino:d.p.modelo,classeDestino:dc,ponto:PTNOME[cl]})});return r}
+/* Troca o ponto de destino do cabo pelo ponto da classe certa (ex.: PTCAB -> PT AV), mantendo posicao, ambiente e pavimento */
+function corrigirPontoCore(cabUid,o){o=o||{};const c=S.items.find(i=>i.uid===cabUid&&isCab(i));if(!c)return{err:'Cabo não encontrado.'};const r=cabosARevisar().find(x=>x.uid===cabUid);if(!r)return{ok:true,nada:true};
+ const d=ownerOf(c),np=ptProd(r.classeOrigem);if(!np)return{err:'Produto de '+PTNOME[r.classeOrigem]+' não encontrado na planilha. Cadastre-o na biblioteca.'};
+ d.p=np;d.disc=r.classeOrigem;d.sys=curSysOf(np);if(r.classeOrigem==='av')d.prev=(o.prev||d.prev||'').trim();else delete d.prev;syncOwned();return{ok:true,ponto:np.modelo}}
 /* Muda a categoria (disciplina) de um item; devolve false se ja era essa */
 function catCore(it,d){if(catI(it)===d)return false;it.disc=d;const sy=sysOf(d);it.sys=sy.length?sy[0].id:null;return true}
 /* Liga/desliga a sugestao de ponto de rede (campo 'ptn', de item ou quadro) ou de cabo CAT06 (campo 'ptc') */

@@ -75,4 +75,10 @@ S.cfg.pe='2.8';S.items=S.items.filter(i=>!i.pts);S.wps=[{id:'w9',wp:true,amb:'Sa
 t('primeiro ponto em ponto de chegada recusado',!!M.cabPtCore([800,100]).err&&S.tmp.length===0);
 t('primeiro ponto em prumada recusado',!!M.cabPtCore([900,900]).err&&S.tmp.length===0);
 S.tmp=[[800,100],[500,500]];const rw0=M.finCore({act:lib[0],amb:''});t('finCore saindo de ponto de chegada recusado',!!rw0.err&&/sair de um produto/.test(rw0.err)&&!S.items.some(i=>i.pts));
+// troca switch(ti) por receiver(av) mantendo o cabo que termina em PTCAB: deve ser sinalizado e corrigivel para PT AV
+S.cfg.via='direto';S.items=S.items.filter(i=>!i.pts&&!(i.p&&/^PT/.test(i.p.modelo)));S.hubs=[{id:'ht',type:'CTI',n:1,pt:[0,200],pav:'Térreo'}];
+S.items=S.items.filter(i=>i.uid!=='sw3'&&i.uid!=='sw');const sw9={uid:'sw9',p:sw,hub:'ht',qty:1,amb:'CTI-1',sys:'s5'};S.items.push(sw9,{uid:'ptr',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[700,700],pav:'Térreo',amb:'Sala',disc:'ti'});
+S.tmp=[[0,200],[300,450],[700,700]];const rr0=M.finCore({act:lib[0],amb:'Sala',origUid:'sw9'});t('cabo switch->PTCAB lancado',!rr0.err&&M.cabosARevisar().length===0);
+const dd=M.trocarCore([sw9],rcv,'av',{});t('trocar switch por receiver mantendo o cabo sinaliza o cabo a revisar (ponto de rede onde deveria ser PT AV)',dd.revisar.length===1&&dd.revisar[0].classeOrigem==='av'&&dd.revisar[0].classeDestino==='ti');
+const cc=M.corrigirPontoCore(dd.revisar[0].uid,{prev:'Multiroom'});const ptr=S.items.find(i=>i.uid==='ptr');t('corrigir troca o ponto por PT AV em AV com previsao',cc.ok&&ptr.p.modelo==='PT AV'&&ptr.disc==='av'&&ptr.prev==='Multiroom'&&M.cabosARevisar().length===0);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
