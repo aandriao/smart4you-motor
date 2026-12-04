@@ -1260,13 +1260,16 @@ async function pjLoad(d){
  $('#lgOn').checked=S.leg.on!==false;lgSync();V.cv.z=1;applyZ(V.cv);say('#zl','100%');
  say('#sc',S.pxm?'Escala: '+S.pxm.toFixed(1)+' px por metro.':'Escala não definida.');say('#m1',S.lib.length?S.lib.length+' produtos e serviços do projeto (preços da data em que foi salvo).':'');say('#m2',S.img?'Planta do projeto carregada.':'');
  list();draw();bud();renderPurch();renderProp();renderPtSug()}
-$('#pjUp').onclick=()=>{
- if(!S.oldLib||S.oldLib===S.lib)return pjSay('Carregue primeiro a planilha nova (item 1); depois use este botão.');
+/* Atualiza os itens do projeto com a biblioteca nova (S.oldLib = a do projeto; S.lib = a planilha nova); pura, sem tela */
+function pjUpdCore(){
  const k=p=>(p.marca+'|'+p.modelo+'|'+p.desc).toLowerCase(),k2=p=>(p.marca+'|'+p.modelo).toLowerCase(),m1={},m2={};S.lib.forEach(p=>{m1[k(p)]=m1[k(p)]||p;m2[k2(p)]=m2[k2(p)]||p});
  const find=o=>o&&(m1[k(o)]||m2[k2(o)]);let ok=0,miss=[];
  S.items.forEach(it=>{const n=find(it.p);if(n){it.p=n;ok++}else miss.push(it.p.marca+' '+it.p.modelo);if(it.ptp!==undefined){const x=find(S.oldLib[it.ptp]);if(x)it.ptp=x.i}});
  S.hubs.forEach(h=>{if(h.ptn&&h.ptn!=='no'){const x=find(S.oldLib[h.ptn.p]);if(x)h.ptn={p:x.i}}});
- S.oldLib=S.lib;bud();draw();renderPtSug();
+ S.oldLib=S.lib;return{ok,miss}}
+$('#pjUp').onclick=()=>{
+ if(!S.oldLib||S.oldLib===S.lib)return pjSay('Carregue primeiro a planilha nova (item 1); depois use este botão.');
+ const{ok,miss}=pjUpdCore();bud();draw();renderPtSug();
  pjSay('Preços atualizados em '+ok+' item(ns).'+(miss.length?' Não encontrados na planilha nova (mantidos com o preço antigo): '+[...new Set(miss)].slice(0,6).join(', ')+'.':''))};
 /* ===== Comparativo com a versão anterior ===== */
 const cmpKeyOf=r=>[r.d||'',sysLbl(r.sys),r.p.marca,r.p.modelo,r.amb||'',r.ig?'i':r.pg?'g':r.link?'c':'n'].join('|');

@@ -344,6 +344,13 @@ function pjRestore(d,np){
  S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
  S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
  S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
+/* Atualiza os itens do projeto com a biblioteca nova (S.oldLib = a do projeto; S.lib = a planilha nova); pura, sem tela */
+function pjUpdCore(){
+ const k=p=>(p.marca+'|'+p.modelo+'|'+p.desc).toLowerCase(),k2=p=>(p.marca+'|'+p.modelo).toLowerCase(),m1={},m2={};S.lib.forEach(p=>{m1[k(p)]=m1[k(p)]||p;m2[k2(p)]=m2[k2(p)]||p});
+ const find=o=>o&&(m1[k(o)]||m2[k2(o)]);let ok=0,miss=[];
+ S.items.forEach(it=>{const n=find(it.p);if(n){it.p=n;ok++}else miss.push(it.p.marca+' '+it.p.modelo);if(it.ptp!==undefined){const x=find(S.oldLib[it.ptp]);if(x)it.ptp=x.i}});
+ S.hubs.forEach(h=>{if(h.ptn&&h.ptn!=='no'){const x=find(S.oldLib[h.ptn.p]);if(x)h.ptn={p:x.i}}});
+ S.oldLib=S.lib;return{ok,miss}}
 /* ===== Comparativo com a versão anterior ===== */
 const cmpKeyOf=r=>[r.d||'',sysLbl(r.sys),r.p.marca,r.p.modelo,r.amb||'',r.ig?'i':r.pg?'g':r.link?'c':'n'].join('|');
 function cmpMap(rows){const m={};rows.forEach(r=>{const p=r.p,k=cmpKeyOf(r),x=m[k]=m[k]||{k,d:r.d||'',sys:sysLbl(r.sys),lbl:p.marca+' '+p.modelo,marca:p.marca,modelo:p.modelo,desc:p.desc||'',amb:r.amb||'',kind:r.ig?'inst':r.pg?'prog':r.link?'cabo':'item',un:p.un,q:0,v:0,cost:0};x.q+=r.q;x.v+=(r.va||0)+(r.b||0)+r.c;x.cost+=(r.cm||0)+(r.ci||0)+r.cg});return m}
@@ -373,4 +380,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore}}
