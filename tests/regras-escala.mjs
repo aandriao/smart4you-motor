@@ -50,4 +50,6 @@ t('cabo assume centro de custo do produto destino (av/s9)',!rp2.err&&cdest.disc=
 S.items=S.items.filter(i=>!i.pts);S.items.push({uid:'pt1',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[700,700],pav:'Térreo',amb:'Sala',disc:'ti'});
 S.tmp=[[0,400],[300,450],[700,700]];const rw=M.finCore({act:lib[0],amb:'Sala'});t('QA terminando em ponto de rede e recusado',!!rw.err&&/PTAUTOM|automação/i.test(rw.err)&&!rw.sugerirPonto);
 S.tmp=[[0,200],[300,450],[700,700]];const rok=M.finCore({act:lib[0],amb:'Sala'});t('CTI terminando em PTCAB e aceito',!rok.err);
+S.items=S.items.filter(i=>!i.pts);S.cfg.via='teto';S.cfg.pe='';const nI=S.items.length;S.tmp=[[0,0],[300,300],[900,900]];
+const rpe=M.finCore({act:lib[0],amb:'',ptav:{prev:'x'},ponto:{}});t('pe direito vazio recusa ANTES de criar ponto',!!rpe.err&&/pé direito/.test(rpe.err)&&S.items.length===nI);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

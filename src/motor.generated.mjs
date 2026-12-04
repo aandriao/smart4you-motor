@@ -160,6 +160,7 @@ function finCore(o){
  let px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  const pe=+$('#pe').value||0,h1=+$('#h1').value||0,h2=+$('#h2').value||0,teto=$('#via').value==='teto';
  if(!S.plans[S.pi].pxm)return{err:'Calibre a escala desta planta antes de lançar cabos.'};
+ if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  let aEnd=anchorAt(S.tmp[S.tmp.length-1]);const aIni=anchorAt(S.tmp[0]);
  if(!aIni)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada.'};
  const cls=origCls(aIni),fim=S.tmp[S.tmp.length-1];let epItem=null;
@@ -174,7 +175,6 @@ function finCore(o){
   const pv=o.ponto||o.ptav,r=ptCore2('av',fim,{amb:o.amb,prev:pv.prev,hubPav:pv.hubPav});if(r.err)return{err:r.err};epItem=r.item;aEnd={k:'prod',o:epItem,pt:epItem.pt}}
  S.tmp[0]=aIni.pt;S.tmp[S.tmp.length-1]=aEnd.pt;
  px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
- if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  const len=px/S.plans[S.pi].pxm,vert=teto?Math.max(pe-h1,0)+Math.max(pe-h2,0):Math.abs(h1-h2),
   qty=Math.ceil((len+vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0));
  const cab={p:o.act,pts:S.tmp,pl:S.pi,len,vert,qty,amb:o.amb,sys:curSysOf(o.act)},ow=findOwner(S.tmp[S.tmp.length-1])||findOwner(S.tmp[0]);
