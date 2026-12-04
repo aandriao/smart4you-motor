@@ -88,4 +88,13 @@ const pl1=M.placeCore([300,300],{act:mz,amb:'Sala',hubPav:'Térreo',inst:true,pr
 t('multizona e dispositivo IR e sem programar nao gera IR',M.isIRD(mz)&&!M.irEl(pl1.item));
 const pl2=M.placeCore([400,300],{act:mz,amb:'Sala',hubPav:'Térreo'});t('programando (padrao) gera IR',M.irEl(pl2.item));
 const pl3=M.placeCore([500,300],{act:mz,amb:'Sala',hubPav:'Térreo',inst:false});t('inst=false gravado',pl3.item.inst===false);
+// cabo antigo (sem origem/destino gravados): a origem e deduzida pelas pontas, entao a troca de produto tambem sinaliza
+S.hubs=[{id:'hc',type:'CAV',n:1,pt:[0,0],pav:'Térreo'}];S.wps=[];S.cfg.via='direto';S.plans[0].pxm=50;
+const swL={uid:'swL',p:sw,pt:[3,2],pav:'Térreo',amb:'Sala'},ptL={uid:'ptL',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[600,0],pav:'Térreo',amb:'Sala'};
+S.items=[swL,ptL,{p:lib[0],pts:[[1,1],[300,0],[600,0]],len:12,vert:0,qty:12,amb:'Sala',disc:'ti'}];
+t('cabo antigo nao e listado antes de deduzir',M.cabosARevisar().length===0);
+const dl=M.trocarCore([swL],rcv,'av');t('troca com cabo antigo pede decisao (origem deduzida)',dl.decidir&&dl.cabos.length===1);
+const dl2=M.trocarCore([swL],rcv,'av',{});t('cabo antigo: troca switch->receiver sinaliza ponto de rede onde deveria ser PT AV',dl2.revisar.length===1&&dl2.revisar[0].classeOrigem==='av');
+S.items=[{uid:'swM',p:sw,pt:[3,2],pav:'Térreo'},{p:lib[0],pts:[[1,1],[300,0]],len:6,vert:0,qty:6}];
+t('cabo antigo sem ponta de destino ganha so a origem',M.inferirLegados()===1&&S.items[1].orig==='swM'&&!S.items[1].own&&M.inferirLegados()===0);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

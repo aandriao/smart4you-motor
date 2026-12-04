@@ -409,12 +409,28 @@ function delCore(t){if(t.w){S.wps=S.wps.filter(x=>x!==t.w)}else if(t.h){S.hubs=S
 function cabosDe(its){const u=new Set(its.map(uidOf));return S.items.filter(c=>isCab(c)&&(u.has(c.orig)||u.has(c.own))).map(c=>({uid:uidOf(c),papel:u.has(c.orig)?'origem':'destino',modelo:c.p.modelo,len:c.len,qty:c.qty}))}
 /* Substitui o produto de itens (its) por np na disciplina d. Se houver cabos ligados e dec nao foi dado, nada muda e devolve {decidir:true,cabos}.
    dec[uidDoCabo] = 'manter' (padrao) | 'remover' | {p: produtoDeCaboNovo} (troca o cabo e recalcula) */
-function trocarCore(its,np,d,dec){const cb=cabosDe(its);if(cb.length&&!dec)return{decidir:true,cabos:cb};dec=dec||{};
+function trocarCore(its,np,d,dec){inferirLegados();const cb=cabosDe(its);if(cb.length&&!dec)return{decidir:true,cabos:cb};dec=dec||{};
  its.forEach(it=>{it.disc=d;it.p=np;if(it.pt)it.sym=np.sym});
  let rem=0,troc=0;cb.forEach(x=>{const c=S.items.find(i=>i.uid===x.uid),v=dec[x.uid];if(!c||!v||v==='manter')return;if(v==='remover'){S.items=S.items.filter(i=>i!==c);rem++}else if(v.p){c.p=v.p;recCab(c);troc++}});
  syncOwned();return{ok:true,removidos:rem,trocados:troc,mantidos:cb.length-rem-troc,revisar:cabosARevisar()}}
 /* Cabos cujo destino e um ponto (PTCAB/PTAUTOM/PT AV) de classe diferente da classe do produto de origem (ex.: switch trocado por receiver) */
 function cabosARevisar(){const r=[];S.items.forEach(c=>{if(!isCab(c)||!c.orig||!c.own)return;const o=origOf(c),d=ownerOf(c);if(!o||!d||d.wp||d.type&&!d.p)return;const cl=origCls(o),dc=ptCls(d.p);if(cl&&dc&&dc!==cl)r.push({uid:uidOf(c),origem:o.p.modelo,classeOrigem:cl,destino:d.p.modelo,classeDestino:dc,ponto:PTNOME[cl]})});return r}
+/* Cabos de projetos antigos nao guardam origem/destino. Infere pelas pontas (produto/central/ponto de chegada a ate 40 px, na planta do cabo):
+   origem = produto da ponta que fica junto a central (ou, se ambas forem produtos, a primeira ponta); a outra ponta vira destino. So preenche cabos sem vinculo algum; idempotente. */
+function inferirLegados(){let n=0;const R=40;
+ S.items.forEach(c=>{if(!isCab(c)||c.orig||c.own||c.ownHub||c.ownWp||!c.pts||c.pts.length<2)return;const pl=c.pl||0;
+  const near=q=>{let b=null,bd=R;const t=(o,pt,k)=>{if(!pt)return;const d=Math.hypot(pt[0]-q[0],pt[1]-q[1]);if(d<bd){bd=d;b={k,o}}};
+   S.items.forEach(i=>{if(!isCab(i)&&i.pt&&plIt(i)===pl)t(i,i.pt,'prod')});if(b)return b;
+   S.hubs.forEach(h=>{if(plOf(h.pav)===pl)t(h,h.pt,'hub')});S.wps.forEach(w=>{if(plOf(w.pav)===pl)t(w,w.pt,'wp')});return b},
+  nearHub=i=>S.hubs.some(h=>plOf(h.pav)===pl&&i.pt&&Math.hypot(h.pt[0]-i.pt[0],h.pt[1]-i.pt[1])<R*1.5),
+  a=near(c.pts[0]),z=near(c.pts[c.pts.length-1]);
+  let o=null,d=null;
+  if(a&&a.k==='prod'&&z&&z.k==='prod'){if(nearHub(z.o)&&!nearHub(a.o)){o=z;d=a}else{o=a;d=z}}
+  else if(a&&a.k==='prod'){o=a;d=z}else if(z&&z.k==='prod'){o=z;d=a}
+  if(!o)return;
+  c.orig=uidOf(o.o);if(d){if(d.k==='prod')c.own=uidOf(d.o);else if(d.k==='hub')c.ownHub=d.o.id;else c.ownWp=d.o.id}
+  n++});
+ if(n)syncOwned();return n}
 /* Troca o ponto de destino do cabo pelo ponto da classe certa (ex.: PTCAB -> PT AV), mantendo posicao, ambiente e pavimento */
 function corrigirPontoCore(cabUid,o){o=o||{};const c=S.items.find(i=>i.uid===cabUid&&isCab(i));if(!c)return{err:'Cabo não encontrado.'};const r=cabosARevisar().find(x=>x.uid===cabUid);if(!r)return{ok:true,nada:true};
  const d=ownerOf(c),np=ptProd(r.classeOrigem);if(!np)return{err:'Produto de '+PTNOME[r.classeOrigem]+' não encontrado na planilha. Cadastre-o na biblioteca.'};
