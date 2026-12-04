@@ -17,7 +17,7 @@ const r=await p.evaluate(m=>{
  const ser=()=>JSON.stringify({items:S.items.map(i=>{const o={...i,p:i.p.i};delete o._n;return o}),hubs:S.hubs,wps:S.wps,tmp:S.tmp,pxm:S.plans.map(q=>q.pxm)},(k,v)=>typeof v==='function'?'fn':v instanceof Set?[...v]:v);
  const out={};
  // --- finCore
- const trac=[[[100,100],[300,100],[400,200]],[[100,100]],[[10,10],[20,20],[30,30]],[[100,100],[900,900],[400,600]]];
+ const trac=[[[100,100],[300,100],[400,200]],[[100,100]],[[400,200],[500,250],[800,100]],[[100,100],[900,900],[400,600]]];
  const finRun=(M,viaV)=>{const res=[];for(const pts of trac){for(const v of [viaV,'parede']){prep();cfg.via=v;S.cfg={...cfg};setDom(cfg);S.act=lib[4];S.tmp=pts.map(q=>[...q]);document.getElementById('amb').value='Sala';
   let r;if(M){r=M.finCore({act:lib[4],amb:'Sala'});res.push(ser()+JSON.stringify([r.vazio,r.err,r.len,r.vert,r.qty,r.donoTxt]))}else{const say0=window.say;let msg='';window.say=(a,t)=>{if(a==='#hn')msg=t};fin();window.say=say0;const c=S.items[S.items.length-1];const isc=c&&c.pts;res.push(ser()+JSON.stringify([S.tmp.length===0&&!isc&&msg===''?true:undefined,undefined,isc?c.len:undefined,isc?c.vert:undefined,isc?c.qty:undefined,undefined]))}}}return res};
  // simplificado: compara o estado (itens/tmp) e o cabo criado

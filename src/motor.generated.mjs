@@ -146,6 +146,10 @@ function finCore(o){
  let px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  const pe=+$('#pe').value||0,h1=+$('#h1').value||0,h2=+$('#h2').value||0,teto=$('#via').value==='teto';
  if(!S.plans[S.pi].pxm)return{err:'Calibre a escala desta planta antes de lançar cabos.'};
+ const aEnd=anchorAt(S.tmp[S.tmp.length-1]),aIni=anchorAt(S.tmp[0]);
+ if(!aIni||!aEnd)return{err:'O cabo deve terminar em um produto, central, ponto de chegada ou prumada (e começar em um). Clique no ponto final sobre um deles ou desfaça o último ponto.'};
+ S.tmp[0]=aIni.pt;S.tmp[S.tmp.length-1]=aEnd.pt;
+ px=0;for(let i=1;i<S.tmp.length;i++)px+=Math.hypot(S.tmp[i][0]-S.tmp[i-1][0],S.tmp[i][1]-S.tmp[i-1][1]);
  if(teto&&!pe)return{err:'Informe o pé direito na seção 2 para calcular as subidas e descidas.'};
  const len=px/S.plans[S.pi].pxm,vert=teto?Math.max(pe-h1,0)+Math.max(pe-h2,0):Math.abs(h1-h2),
   qty=Math.ceil((len+vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0));
@@ -154,7 +158,15 @@ function finCore(o){
  S.items.push(cab);S.tmp=[];syncOwned();
  return{cab,len,vert,qty,ow,donoTxt:ow?ownTxt(ow):'',sisTxt:cab.sys?sysName(cab.sys):''}}
 /* Acrescenta um ponto ao cabo em tracado; exige escala calibrada */
-function cabPtCore(p){if(!S.plans[S.pi].pxm)return{err:'Calibre a escala antes de medir cabos.'};S.tmp.push(p);return{}}
+/* Ancora valida para extremo de cabo: produto, central, ponto de chegada ou prumada, na planta atual, a ate 32 px */
+function anchorAt(pt){let best=null,bd=32;const t=(o,q,k)=>{if(!q)return;const d=Math.hypot(q[0]-pt[0],q[1]-pt[1]);if(d<bd){bd=d;best={k,o,pt:q}}};
+ S.items.forEach(i=>{if(!isCab(i)&&i.pt&&plIt(i)===S.pi)t(i,i.pt,'prod')});
+ S.hubs.forEach(h=>{if(plOf(h.pav)===S.pi)t(h,h.pt,'hub')});
+ S.wps.forEach(w=>{if(plOf(w.pav)===S.pi)t(w,w.pt,'wp')});
+ Object.keys(S.pavs||{}).forEach(n=>{const v=S.pavs[n];if(v&&v.shaft&&plOf(n)===S.pi)t(v,v.shaft,'shaft')});return best}
+function cabPtCore(p){if(!S.plans[S.pi].pxm)return{err:'Calibre a escala antes de medir cabos.'};
+ if(!S.tmp.length){const a=anchorAt(p);if(!a)return{err:'O cabo deve começar em um produto, central, ponto de chegada ou prumada. Clique sobre um deles.'};p=a.pt}
+ S.tmp.push(p);return{}}
 function render(c){
  const W=S.img?S.img.width:cv.width,H=S.img?S.img.height:cv.height;if(c!==cv&&(c.width!==W||c.height!==H)){c.width=W;c.height=H}
  cx=c.getContext('2d');const k=c._k||Math.min(Math.max(cv.width/(c.clientWidth||cv.width),.4),25);cx.clearRect(0,0,W,H);
@@ -459,4 +471,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt}}
