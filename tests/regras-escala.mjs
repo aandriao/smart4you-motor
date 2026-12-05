@@ -156,4 +156,21 @@ t('entrada e parcela fecham o preco',cd.cenarios.filter(x=>x.viavel).every(x=>Ma
 S.cfg.condPadrao={ent:50,par:10};const cd2=M.condicoesCore(rowsC,PC);t('padrao configuravel em S.cfg.condPadrao',cd2.base.entPct===50&&cd2.base.par===10&&cd2.cenarios.some(x=>x.padrao&&x.par===10));delete S.cfg.condPadrao;
 const cp=M.condicoesCore(rowsC,Object.assign({},PC,{keep:'pct'}));t('manter % sobre a venda mantem a MC% em todas',cp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cp.base.mcPct)<0.001));
 t('sem itens devolve erro',!!M.condicoesCore([],PC).err);
+// especificador (arquiteto): comissao entra como P.arq; acima de 10% so o admin libera
+S.aprov=null;S.cfg.mcMin=0;delete S.cfg.espMax;S.espec=null;S.aprovEspec=null;
+t('sem especificador nao bloqueia',M.vendaLiberada(rowsC,PC).ok&&M.espPct()===0&&!M.espLiberada().tem);
+t('especificador exige nome e comissao valida',!!M.espDefinirCore({nome:'',com:5}).err&&!!M.espDefinirCore({nome:'Ana',com:120}).err&&!!M.espDefinirCore({nome:'Ana',com:-1}).err);
+const es1=M.espDefinirCore({nome:'Ana Arq',empresa:'Studio A',tel:'11 99999-0000',email:'ana@a.com',com:'8,5'});
+t('comissao ate 10% libera e vira premissa',es1.ok&&!es1.acima&&M.espPct()===8.5&&M.vendaLiberada(rowsC,PC).ok);
+const mgSem=M.mcCore(rowsC,Object.assign({},PC,{arq:0})).mg,mgCom=M.mcCore(rowsC,Object.assign({},PC,{arq:M.espPct()})).mg;
+t('comissao reduz a margem do projeto',mgCom<mgSem&&Math.abs((mgSem-mgCom)-20000*0.085)<1);
+const es2=M.espDefinirCore({nome:'Ana Arq',com:12});t('acima de 10% bloqueia a venda',es2.ok&&es2.acima&&M.espLiberada().pendente&&!M.vendaLiberada(rowsC,PC).ok&&M.vendaLiberada(rowsC,PC).espec.pendente);
+const pes=M.pedirAprovacaoEspecCore({cliente:'Fulano',quem:'Joao'});t('pedido de aprovacao gera texto',pes.ok&&/12,00%/.test(pes.texto)&&/Ana Arq/.test(pes.texto));
+t('aprovar exige nome e so acima do limite',!!M.aprovarEspecCore({por:''}).err);
+t('admin aprova e libera',M.aprovarEspecCore({por:'Admin',nota:'ok'}).ok&&M.vendaLiberada(rowsC,PC).ok&&M.espLiberada().aprovada);
+M.espDefinirCore({nome:'Ana Arq',com:15});t('mudar a comissao invalida a aprovacao',M.espLiberada().pendente&&!S.aprovEspec);
+M.aprovarEspecCore({por:'Admin'});t('selo invalido derruba a aprovacao',!M.espLiberada({seloEspecOk:false}).ok&&M.espLiberada().ok);
+S.cfg.espMax=20;t('limite configuravel pelo admin',!M.espLiberada().acima&&M.espLiberada().ok);delete S.cfg.espMax;
+const pkk=M.pjPack?M.pjPack():null;if(pkk){t('especificador e aprovacao vao no arquivo do projeto',pkk.espec&&pkk.espec.com===15&&!!pkk.aprovEspec)}
+M.espDefinirCore({});t('limpar especificador',S.espec===null&&M.espLiberada().ok);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

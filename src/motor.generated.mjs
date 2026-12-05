@@ -541,12 +541,37 @@ function condicoesCore(rows,P,o){o=o||{};P=P||{};const pd=(S.cfg&&S.cfg.condPadr
  const cen=[];E.forEach(e=>N.forEach(nn=>cen.push(mk(e/100,nn,'e'+e+'x'+nn,Math.abs(e-ep)<1e-9&&nn===np))));
  const av=mk(1,0,'avista',false);
  return{ok:true,base:{entPct:ep,par:np,V,mg:mgBase,mcPct:V?mgBase/V*100:0,minimo:min},mantem:m.keepPct?'pct':'val',cenarios:cen,avista:av}}
+/* Especificador (arquiteto/designer) do orcamento: nome, contato e comissao (% da venda), que entra no calculo da margem como premissa P.arq.
+   Comissao acima do limite (S.cfg.espMax, padrao 10%) so vale com aprovacao do admin gravada no projeto (valida so para o mesmo especificador e a mesma comissao).
+   O cadastro de especificadores (banco) e uma lista fora do projeto; aqui o motor so valida e aplica ao projeto. */
+const espMax=()=>{const v=+(S.cfg&&S.cfg.espMax);return v>0?v:10};
+const espSig=e=>e?String(e.nome||'').trim().toLowerCase()+'|'+(+e.com||0):'';
+function espDefinirCore(d){d=d||{};if(d.nome===undefined&&d.com===undefined&&!d.tel&&!d.email){S.espec=null;S.aprovEspec=null;S.pedidoEspec=null;return{ok:true,limpo:true}}
+ const nome=String(d.nome||'').trim();if(!nome)return{err:'Informe o nome do especificador (arquiteto).'};
+ const com=Number(String(d.com===undefined||d.com===''?0:d.com).replace(',','.'));if(!isFinite(com)||com<0||com>100)return{err:'Comissão inválida: use um percentual entre 0 e 100.'};
+ const old=S.espec;S.espec={id:d.id||(old&&old.id)||('esp-'+Date.now().toString(36)),nome,empresa:String(d.empresa||'').trim(),tel:String(d.tel||'').trim(),email:String(d.email||'').trim(),obs:String(d.obs||'').trim(),com};
+ if(S.aprovEspec&&S.aprovEspec.sig!==espSig(S.espec))S.aprovEspec=null;if(S.pedidoEspec&&S.pedidoEspec.sig!==espSig(S.espec))S.pedidoEspec=null;
+ return{ok:true,espec:S.espec,acima:com>espMax()+1e-9,limite:espMax()}}
+/* percentual de comissao do especificador a usar como P.arq */
+const espPct=()=>S.espec?(+S.espec.com||0):0;
+function espLiberada(o){o=o||{};const e=S.espec,lim=espMax();if(!e)return{tem:false,com:0,limite:lim,acima:false,aprovada:false,pendente:false,ok:true};
+ const com=+e.com||0,acima=com>lim+1e-9,a=S.aprovEspec||null,sigOk=!!(a&&a.sig===espSig(e)),aprovada=acima&&sigOk&&o.seloEspecOk!==false;
+ return{tem:true,nome:e.nome,com,limite:lim,acima,aprovada,pendente:acima&&!aprovada,ok:!acima||aprovada,aprov:a,aprovInvalida:!!(a&&(!sigOk||o.seloEspecOk===false)),pedido:S.pedidoEspec||null}}
+function pedirAprovacaoEspecCore(o){o=o||{};const e=S.espec,f=x=>x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ if(!e)return{err:'Não há especificador neste orçamento.'};const com=+e.com||0,lim=espMax();if(!(com>lim+1e-9))return{err:'A comissão de '+f(com)+'% não passa do limite de '+f(lim)+'%: não precisa de aprovação.'};
+ S.pedidoEspec={sig:espSig(e),quando:new Date().toISOString(),quem:o.quem||''};
+ return{ok:true,assunto:'Aprovação de comissão de especificador — '+(o.cliente||'cliente')+(o.obra?' ('+o.obra+')':''),
+  texto:'Preciso da sua aprovação para uma comissão de especificador acima do limite.\n\nCliente: '+(o.cliente||'—')+(o.obra?'\nObra: '+o.obra:'')+'\nEspecificador: '+e.nome+(e.empresa?' ('+e.empresa+')':'')+'\nComissão: '+f(com)+'% (limite '+f(lim)+'%)'+(o.quem?'\nSolicitante: '+o.quem:'')+'\n\nSegue em anexo o arquivo do projeto. Abra-o no sistema, aprove (ou não) e me devolva o arquivo.'}}
+function aprovarEspecCore(o){o=o||{};const e=S.espec;if(!e)return{err:'Não há especificador neste orçamento.'};const com=+e.com||0,lim=espMax();
+ if(!(com>lim+1e-9))return{err:'Não há o que aprovar: a comissão não passa do limite.'};if(!String(o.por||'').trim())return{err:'Informe quem aprova.'};
+ S.aprovEspec={sig:espSig(e),com,limite:lim,por:String(o.por).trim(),nota:String(o.nota||'').trim(),quando:new Date().toISOString(),selo:o.selo||''};S.pedidoEspec=null;return{ok:true,aprov:S.aprovEspec}}
+function revogarAprovacaoEspecCore(){const t=!!S.aprovEspec;S.aprovEspec=null;return{ok:true,tinha:t}}
 /* Margem de contribuicao e liberacao da venda (sem tela). Minimo em S.cfg.mcMin (padrao 25%). Abaixo do minimo a venda so e liberada com aprovacao do admin gravada no projeto (S.aprov),
    valida apenas para os mesmos valores (assinatura); qualquer mudanca de preco, custo ou premissa invalida a aprovacao. O selo (assinatura do admin) e gerado e conferido pela tela. */
 const mcMin=()=>{const v=+(S.cfg&&S.cfg.mcMin);return v>0?v:25};
 function mcCore(rows,P){const m=marginCore(rows,P);return{V:m.V,mg:m.mg,mcPct:m.V?m.mg/m.V*100:0,sig:[m.V,m.mg,m.CMV,m.CS].map(x=>Math.round(x*100)).join(':')}}
 function vendaLiberada(rows,P,o){o=o||{};const m=mcCore(rows,P),min=mcMin(),abaixo=m.V>0&&m.mcPct<min-1e-9,a=S.aprov||null,sigOk=!!(a&&a.sig===m.sig),aprovada=abaixo&&sigOk&&o.seloOk!==false;
- return{V:m.V,mg:m.mg,mcPct:m.mcPct,sig:m.sig,minimo:min,abaixo,aprovada,pendente:abaixo&&!aprovada,ok:!abaixo||aprovada,aprov:a,aprovInvalida:!!(a&&(!sigOk||o.seloOk===false)),pedido:S.pedidoAprov||null}}
+ const ea=espLiberada(o);return{V:m.V,mg:m.mg,mcPct:m.mcPct,sig:m.sig,minimo:min,abaixo,aprovada,pendente:abaixo&&!aprovada,ok:(!abaixo||aprovada)&&ea.ok,margemOk:!abaixo||aprovada,espec:ea,aprov:a,aprovInvalida:!!(a&&(!sigOk||o.seloOk===false)),pedido:S.pedidoAprov||null}}
 function pedirAprovacaoCore(rows,P,o){o=o||{};const m=mcCore(rows,P),min=mcMin(),f=x=>x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
  if(!(m.V>0&&m.mcPct<min-1e-9))return{err:'A margem de contribuição está em '+f(m.mcPct)+'% (mínimo '+f(min)+'%): não precisa de aprovação.'};
  S.pedidoAprov={sig:m.sig,quando:new Date().toISOString(),quem:o.quem||''};
@@ -572,14 +597,14 @@ function purchCore(L,byF){const A={};
 const rowV=r=>(r.va||0)+(r.b||0)+r.c;
 /* Formato do arquivo de projeto (sem tela) */
 function pjPack(inp,plans){
- return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i})),aprov:S.aprov||null,pedidoAprov:S.pedidoAprov||null}}
+ return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i})),aprov:S.aprov||null,espec:S.espec||null,aprovEspec:S.aprovEspec||null,pedidoEspec:S.pedidoEspec||null,pedidoAprov:S.pedidoAprov||null}}
 /* Restaura o estado a partir do arquivo de projeto (sem tela); np = plantas já decodificadas */
 function pjRestore(d,np){
  S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;
  S.lib=d.lib||[];S.oldLib=null;if(d.leg)S.leg=d.leg;S.hubs=d.hubs||[];S.hid=d.hid||0;S.hseq=d.hseq||{QA:0,CAV:0,CTI:0};S.sys=d.sys||[];S.sid=d.sid||0;S.pick=d.pick||{};S.sup=new Set(d.sup||[]);S.ntlNo=d.ntlNo||{};S.ambs=d.ambs||[];S.wps=d.wps||[];S.ipNo=d.ipNo||{};
  S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
  S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
- S.aprov=d.aprov||null;S.pedidoAprov=d.pedidoAprov||null;
+ S.aprov=d.aprov||null;S.pedidoAprov=d.pedidoAprov||null;S.espec=d.espec||null;S.aprovEspec=d.aprovEspec||null;S.pedidoEspec=d.pedidoEspec||null;
  S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
 /* Atualiza os itens do projeto com a biblioteca nova (S.oldLib = a do projeto; S.lib = a planilha nova); pura, sem tela */
 function pjUpdCore(){
@@ -617,4 +642,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,espDefinirCore,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
