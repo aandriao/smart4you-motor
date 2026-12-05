@@ -320,4 +320,16 @@ const dRg=M.marginCore(rowsG,PC).dR,mcL=(rs)=>rs.map(x=>((x.va||0)+(x.b||0)+(x.c
 const m0L=mcL(rowsG),m1L=mcL(gm.rows),s0=m0L.reduce((a,b)=>a+b,0),s1=m1L.reduce((a,b)=>a+b,0);
 t('modo margem: cada linha mantem a mesma fatia da MC total',m0L.every((x,i)=>Math.abs(x/s0-m1L[i]/s1)<0.002));
 const gdn=M.gorduraLinhasCore(rowsG,PC,{pct:0,desc:{tipo:'pct',valor:5}},{modo:'margem'});t('desconto reduz as linhas pelas margens e nenhuma passa abaixo do custo',soma(gdn.rows)===Math.round(gdn.preco*100)&&mcL(gdn.rows).every(x=>x>-0.01));
+// centrais QA/CAV/CTI posicionadas pelo motor
+S.hubs=[];S.hid=0;S.hseq={QA:0,CAV:0,CTI:0};
+const hq1=M.centralPosicionarCore('QA',{x:50,y:50},'Térreo');
+t('central: QA posicionado no pavimento, numerado QA-1',hq1.ok&&hq1.nome==='QA-1'&&hq1.hub.pav==='Térreo'&&S.hubs.length===1);
+const hc=M.centralPosicionarCore('CAV',{x:60,y:60},'Térreo'),hti=M.centralPosicionarCore('CTI',{x:70,y:70},'Térreo');
+t('central: CAV e CTI numerados por tipo',hc.nome==='CAV-1'&&hti.nome==='CTI-1'&&S.hubs.length===3);
+M.centralPosicionarCore('QA',{x:80,y:80},'Térreo');M.centralPosicionarCore('QA',{x:90,y:90},'Térreo');
+const hq4=M.centralPosicionarCore('QA',{x:95,y:95},'Térreo');
+t('central: limite de 3 QA por pavimento',!!hq4.err&&/Limite de 3/.test(hq4.err)&&S.hubs.filter(h=>h.type==='QA').length===3);
+t('central: tipo invalido recusado',!!M.centralPosicionarCore('XX',{x:1,y:1},'Térreo').err);
+t('central: outro pavimento aceita novo QA',M.centralPosicionarCore('QA',{x:10,y:10},'Superior').ok);
+S.hubs=[];S.hid=0;S.hseq={QA:0,CAV:0,CTI:0};
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

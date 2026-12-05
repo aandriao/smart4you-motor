@@ -980,11 +980,18 @@ function renderHubs(){const CA=ctiAcc();let IPC={};try{IPC=ipPlan().m}catch(e){}
   const ca=CA[h.id],ic=IPC[h.id];return `<tr class="g"><td colspan="2">${hubName(h)} — ${HT[h.type].n} · ${esc(h.pav)}</td><td>${nq}</td><td>${brl(tot)}</td><td><button data-hd="${h.id}">Remover central</button></td></tr>`+(ic?`<tr><td colspan="5" class="mut">Canais de pulsadores (IPM-36): ${ic.D} em uso de ${36*ic.have} disponíveis (${ic.have} módulo(s))${ic.add?' — faltam '+ic.add+' módulo(s)':''}</td></tr>`:'')+(ca?`<tr><td colspan="2">Pontos de rede e antenas atendidos por esta CTI (TI) · ${Math.round(ca.m)} m de cabo CAT<div class="mut">PTCAB e cabos sugeridos; custeio na disciplina TI</div></td><td>${ca.n}</td><td>${brl(ca.v)}</td><td></td></tr>`:'')+
    (its.length?its.map(i=>`<tr><td>${esc(i.p.marca)} ${esc(i.p.modelo)}<div class="mut">${esc(i.p.desc)}</div></td><td>${esc(i.sys&&sysName(i.sys)||'Sem sistema')}</td><td>${i.qty}</td><td>${brl(val(i))}</td><td><button data-ri="${S.items.indexOf(i)}">Remover</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">Nenhum aparelho alocado.</td></tr>')}).join('')+'</tbody></table></div>':'<div class="mut">Nenhuma central posicionada.</div>';
  $('#hp').innerHTML=S.hubs.length?'<h2>Centrais e aparelhos alocados</h2>'+S.hubs.map(h=>{const its=S.items.filter(i=>i.hub===h.id),ca=CA[h.id];return `<div style="margin-bottom:8px"><b>${hubName(h)} — ${HT[h.type].n} · ${esc(h.pav)}</b>`+(ca?`<div class="mut">${ca.n} ponto(s) de rede/antena(s) atendido(s) por esta CTI · ${Math.round(ca.m)} m de cabo CAT (TI)</div>`:'')+(its.length?its.map(i=>`<div class="mut">${i.qty}× ${esc(i.p.marca)} ${esc(i.p.modelo)}</div>`).join(''):'<div class="mut">Nenhum aparelho alocado.</div>')+'</div>'}).join(''):''}
+/* Posiciona uma central (QA, CAV ou CTI) na planta ativa (puro, sem tela). tipo: 'QA'|'CAV'|'CTI'; p: ponto {x,y} em pixels da imagem; pavTexto: pavimento digitado (a area desenhada manda).
+   Limite de 3 QA por pavimento. Devolve {ok,hub,nome,novoPav} ou {err}. */
+function centralPosicionarCore(tipo,p,pavTexto){
+ if(!HT[tipo])return{err:'Tipo de central inválido: use QA, CAV ou CTI.'};
+ const r=placePavCore(p,pavTexto);if(r.err)return r;const pav=r.pav;
+ if(tipo==='QA'&&S.hubs.filter(h=>h.type==='QA'&&h.pav.toLowerCase()===pav.toLowerCase()).length>=3)return{err:'Limite de 3 quadros de automação (QA) no pavimento “'+pav+'”.'};
+ const h={id:++S.hid,type:tipo,n:++S.hseq[tipo],pav,pt:p};S.hubs.push(h);return{ok:true,hub:h,nome:hubName(h),pav,novoPav:r.novo}}
 function addHub(p){
- S.mode='';const t=$('#hubType').value,pav=placePav(p);if(!pav)return;
- if(t==='QA'&&S.hubs.filter(h=>h.type==='QA'&&h.pav.toLowerCase()===pav.toLowerCase()).length>=3){say('#hn','');hm('Limite de 3 quadros de automação (QA) no pavimento “'+pav+'”.');return}
- const h={id:++S.hid,type:t,n:++S.hseq[t],pav,pt:p};S.hubs.push(h);renderHubs();$('#hubSel').value=h.id;
- say('#hn','');hm(hubName(h)+' posicionado. Escolha um produto na lista e use “Alocar”.');draw();bud()}
+ S.mode='';const r=centralPosicionarCore($('#hubType').value,p,$('#hubPav').value);
+ if(r.err){say('#hn','');hm(r.err);return}
+ if(r.novoPav)renderPlans();$('#hubPav').value=r.pav;renderHubs();$('#hubSel').value=r.hub.id;
+ say('#hn','');hm(r.nome+' posicionado. Escolha um produto na lista e use “Alocar”.');draw();bud()}
 $('#hubPlace').onclick=()=>{if(!S.img)return hm('Carregue a planta primeiro.');S.mode='hubp';S.tmp=[];hm('');say('#hn','Clique na planta para posicionar a central '+$('#hubType').value+'.')};
 $('#hubAdd').onclick=()=>{
  const h=S.hubs.find(x=>String(x.id)===$('#hubSel').value);
