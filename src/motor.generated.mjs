@@ -36,6 +36,19 @@ function placePavCore(p,hp){let n=pavAt(p)||String(hp==null?'':hp).trim()||'Tér
  if(k){if(S.pavs[k].pl!==S.pi)return{err:'O pavimento “'+k+'” pertence a “'+S.plans[S.pavs[k].pl].label+'”. Troque a planta ativa ou digite outro pavimento no campo “Pavimento”.'};n=k}
  else{S.pavs[n]={pl:S.pi,reg:null,shaft:null,lvl:null};novo=true}
  return{pav:n,novo}}
+/* Gestao de pavimentos (sem tela): cada pavimento tem planta (pl), nivel (lvl), area na imagem (reg) e prumada (shaft) */
+const pavUsed=n=>S.items.some(i=>(i.pt||i.pts)&&i.pav&&pk(i.pav)===pk(n))||S.hubs.some(h=>pk(h.pav)===pk(n));
+function pavAddCore(n,pl){n=String(n||'').trim();if(!n)return{err:'Informe o nome do pavimento.'};if(pavKey(n))return{err:'Já existe um pavimento com esse nome.'};
+ const i=pl===undefined?S.pi:pl;if(!S.plans[i])return{err:'Planta inexistente.'};S.pavs[n]={pl:i,reg:null,shaft:null,lvl:null};return{ok:true,pav:n}}
+function pavSetPlanCore(n,pl){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(!S.plans[pl])return{err:'Planta inexistente.'};const r=S.pavs[k];if(r.pl!==pl){r.pl=pl;r.reg=null;r.shaft=null}return{ok:true,pav:k}}
+function pavLvlCore(n,lvl){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};S.pavs[k].lvl=(lvl===''||lvl===null||lvl===undefined||isNaN(+lvl))?null:+lvl;return{ok:true,pav:k}}
+function pavAreaCore(n,a,b){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(S.pavs[k].pl!==S.pi)return{err:'Abra a planta “'+S.plans[S.pavs[k].pl].label+'” para marcar a área deste pavimento.'};
+ const x0=Math.min(a[0],b[0]),y0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]);if(x1-x0<20||y1-y0<20)return{err:'Área muito pequena: marque dois cantos opostos mais afastados.'};S.pavs[k].reg=[x0,y0,x1,y1];return{ok:true,pav:k}}
+function pavShaftCore(n,pt){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};const r=S.pavs[k];if(r.pl!==S.pi)return{err:'Abra a planta “'+S.plans[r.pl].label+'” para marcar a prumada deste pavimento.'};
+ if(r.reg){const[x0,y0,x1,y1]=r.reg;if(pt[0]<x0||pt[0]>x1||pt[1]<y0||pt[1]>y1)return{err:'A prumada deve ficar dentro da área marcada do pavimento “'+k+'”.'}}r.shaft=[pt[0],pt[1]];syncOwned();return{ok:true,pav:k}}
+function pavClearCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};S.pavs[k].reg=null;S.pavs[k].shaft=null;return{ok:true,pav:k}}
+function pavDelCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(pavUsed(k))return{err:'Há itens ou centrais no pavimento “'+k+'”: mova ou apague antes de excluir.'};delete S.pavs[k];return{ok:true}}
+function pavResumo(){const ns=Object.keys(S.pavs),multi=ns.length>1;return ns.map(n=>{const r=S.pavs[n];return{n,pl:r.pl,planta:(S.plans[r.pl]||{}).label||'',lvl:lvlOf(n),lvlManual:r.lvl!==null&&r.lvl!==undefined,reg:r.reg||null,shaft:r.shaft||null,usado:pavUsed(n),faltaPrumada:multi&&!r.shaft,mesmaPlanta:ns.filter(m=>S.pavs[m].pl===r.pl).length>1&&!r.reg}})}
 function xLen(a,pa,b,pb,wp,man){
  const dm=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]),sa=pxOf(pa),sb=pxOf(pb),miss=[];
  if(!sa||!sb)return{err:'Calibre a escala da planta “'+S.plans[plOf(!sa?pa:pb)].label+'” para calcular o cabo.',miss};
@@ -572,4 +585,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavClearCore,pavDelCore,pavResumo,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

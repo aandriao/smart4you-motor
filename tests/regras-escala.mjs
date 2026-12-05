@@ -120,4 +120,14 @@ const rows2=[{...rowsM[0],va:900}];t('mudou valor: aprovacao nao vale mais',!M.v
 const rows3=[{...rowsM[0],cm:700}];t('margem 30% libera sem aprovacao',M.vendaLiberada(rows3,PM).ok&&!M.vendaLiberada(rows3,PM).abaixo&&!!M.pedirAprovacaoCore(rows3,PM).err);
 S.cfg.mcMin=40;t('minimo configuravel',M.vendaLiberada(rows3,PM).abaixo);S.cfg.mcMin=0;
 t('revogar',M.revogarAprovacaoCore().tinha&&!M.vendaLiberada(rowsM,PM).ok);
+// pavimentos: varios na mesma planta (area na imagem) ou em plantas diferentes; prumada de cada um
+S.items=[];S.hubs=[];S.wps=[];S.pavs={};S.plans=[{label:'A',img:null,pxm:50},{label:'B',img:null,pxm:50}];S.pi=0;
+t('pavimento novo na planta ativa',M.pavAddCore('Térreo').ok&&M.pavAddCore('Superior').ok&&S.pavs['Superior'].pl===0&&!!M.pavAddCore('térreo').err&&!!M.pavAddCore('').err);
+t('area pequena recusada e area valida normalizada',!!M.pavAreaCore('Térreo',[0,0],[5,5]).err&&M.pavAreaCore('Térreo',[400,300],[0,0]).ok&&S.pavs['Térreo'].reg.join()==='0,0,400,300');
+t('prumada fora da area recusada, dentro aceita',!!M.pavShaftCore('Térreo',[900,900]).err&&M.pavShaftCore('Térreo',[200,100]).ok&&S.pavs['Térreo'].shaft[0]===200);
+t('mover pavimento para outra planta limpa area e prumada',M.pavSetPlanCore('Térreo',1).ok&&S.pavs['Térreo'].reg===null&&S.pavs['Térreo'].shaft===null&&S.pavs['Térreo'].pl===1);
+t('prumada em planta nao ativa recusada com mensagem',/Abra a planta/.test(M.pavShaftCore('Térreo',[10,10]).err||''));
+S.pi=1;M.pavShaftCore('Térreo',[10,10]);M.pavLvlCore('Superior','2');const rsp=M.pavResumo();
+t('resumo: nivel, planta e prumada faltando',rsp.find(x=>x.n==='Térreo').planta==='B'&&rsp.find(x=>x.n==='Superior').lvl===2&&rsp.find(x=>x.n==='Superior').faltaPrumada&&!rsp.find(x=>x.n==='Térreo').faltaPrumada);
+S.items=[{uid:'zz',p:elP,pt:[0,0],pav:'Superior',amb:'X'}];t('excluir pavimento em uso recusado',!!M.pavDelCore('Superior').err);S.items=[];t('excluir pavimento livre',M.pavDelCore('Superior').ok&&!S.pavs['Superior']);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

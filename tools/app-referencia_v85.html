@@ -269,6 +269,19 @@ function placePavCore(p,hp){let n=pavAt(p)||String(hp==null?'':hp).trim()||'Tér
  if(k){if(S.pavs[k].pl!==S.pi)return{err:'O pavimento “'+k+'” pertence a “'+S.plans[S.pavs[k].pl].label+'”. Troque a planta ativa ou digite outro pavimento no campo “Pavimento”.'};n=k}
  else{S.pavs[n]={pl:S.pi,reg:null,shaft:null,lvl:null};novo=true}
  return{pav:n,novo}}
+/* Gestao de pavimentos (sem tela): cada pavimento tem planta (pl), nivel (lvl), area na imagem (reg) e prumada (shaft) */
+const pavUsed=n=>S.items.some(i=>(i.pt||i.pts)&&i.pav&&pk(i.pav)===pk(n))||S.hubs.some(h=>pk(h.pav)===pk(n));
+function pavAddCore(n,pl){n=String(n||'').trim();if(!n)return{err:'Informe o nome do pavimento.'};if(pavKey(n))return{err:'Já existe um pavimento com esse nome.'};
+ const i=pl===undefined?S.pi:pl;if(!S.plans[i])return{err:'Planta inexistente.'};S.pavs[n]={pl:i,reg:null,shaft:null,lvl:null};return{ok:true,pav:n}}
+function pavSetPlanCore(n,pl){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(!S.plans[pl])return{err:'Planta inexistente.'};const r=S.pavs[k];if(r.pl!==pl){r.pl=pl;r.reg=null;r.shaft=null}return{ok:true,pav:k}}
+function pavLvlCore(n,lvl){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};S.pavs[k].lvl=(lvl===''||lvl===null||lvl===undefined||isNaN(+lvl))?null:+lvl;return{ok:true,pav:k}}
+function pavAreaCore(n,a,b){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(S.pavs[k].pl!==S.pi)return{err:'Abra a planta “'+S.plans[S.pavs[k].pl].label+'” para marcar a área deste pavimento.'};
+ const x0=Math.min(a[0],b[0]),y0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]);if(x1-x0<20||y1-y0<20)return{err:'Área muito pequena: marque dois cantos opostos mais afastados.'};S.pavs[k].reg=[x0,y0,x1,y1];return{ok:true,pav:k}}
+function pavShaftCore(n,pt){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};const r=S.pavs[k];if(r.pl!==S.pi)return{err:'Abra a planta “'+S.plans[r.pl].label+'” para marcar a prumada deste pavimento.'};
+ if(r.reg){const[x0,y0,x1,y1]=r.reg;if(pt[0]<x0||pt[0]>x1||pt[1]<y0||pt[1]>y1)return{err:'A prumada deve ficar dentro da área marcada do pavimento “'+k+'”.'}}r.shaft=[pt[0],pt[1]];syncOwned();return{ok:true,pav:k}}
+function pavClearCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};S.pavs[k].reg=null;S.pavs[k].shaft=null;return{ok:true,pav:k}}
+function pavDelCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(pavUsed(k))return{err:'Há itens ou centrais no pavimento “'+k+'”: mova ou apague antes de excluir.'};delete S.pavs[k];return{ok:true}}
+function pavResumo(){const ns=Object.keys(S.pavs),multi=ns.length>1;return ns.map(n=>{const r=S.pavs[n];return{n,pl:r.pl,planta:(S.plans[r.pl]||{}).label||'',lvl:lvlOf(n),lvlManual:r.lvl!==null&&r.lvl!==undefined,reg:r.reg||null,shaft:r.shaft||null,usado:pavUsed(n),faltaPrumada:multi&&!r.shaft,mesmaPlanta:ns.filter(m=>S.pavs[m].pl===r.pl).length>1&&!r.reg}})}
 function placePav(p){const r=placePavCore(p,$('#hubPav').value);if(r.err){say('#hn',r.err);return null}if(r.novo)renderPlans();$('#hubPav').value=r.pav;return r.pav}
 function xLen(a,pa,b,pb,wp,man){
  const dm=(p,q)=>man?Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]):Math.hypot(p[0]-q[0],p[1]-q[1]),sa=pxOf(pa),sb=pxOf(pb),miss=[];
@@ -397,7 +410,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('#plTabs button,#pavList button');if(!b)return;
  if(b.dataset.pl!==undefined)return setPlan(+b.dataset.pl);
  const n=b.closest('.pv')&&b.closest('.pv').dataset.pv,r=n&&S.pavs[n],a=b.dataset.a;if(!r)return;
- if(a==='del'){delete S.pavs[n];renderPlans();draw();bud();return}
+ if(a==='del'){pavDelCore(n);renderPlans();draw();bud();return}
  if(a==='clr'){r.reg=null;r.shaft=null;renderPlans();draw();bud();return}
  if(a==='reg'||a==='shaft'){if(r.pl!==S.pi)setPlan(r.pl);S.mode=a;S.regN=n;S.regA=null;S.tmp=[];say('#hn',a==='reg'?'Clique no canto superior esquerdo e depois no canto oposto da área do pavimento “'+n+'”.':'Clique na planta, no ponto onde passa a prumada (eletroduto vertical) do pavimento “'+n+'”.');draw()}});
 document.addEventListener('change',e=>{const el=e.target,pv=el.closest&&el.closest('#pavList .pv');if(!pv)return;const r=S.pavs[pv.dataset.pv];if(!r)return;
