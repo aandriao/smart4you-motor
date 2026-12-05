@@ -206,6 +206,12 @@ function projCalc(){const P=S.proj,cnt={};PJN.forEach(([k])=>{cnt[k]=P.rooms.red
  return{cnt,sub,val,ti,rede,pabx,cam,raw,total:raw>0?Math.max(raw,+P.min||0):0}}
 /* Escopo do projeto executivo para a proposta (sem tela): colunas, ambientes marcados, N/A, complementares e valor */
 function projEscopo(){const P=S.proj,c=projCalc();return{cols:PJN.map(([k,n])=>({k,n})),rooms:(P.rooms||[]).map(r=>({n:r.n,na:!!r.na,f:PJN.reduce((o,[k])=>{o[k]=!r.na&&!!(r.f&&r.f[k]);return o},{})})),cnt:c.cnt,na:(P.rooms||[]).filter(r=>r.na).map(r=>r.n),rede:!!P.rede,pabx:!!P.pabx,cam:!!P.cam,total:c.total}}
+/* Edicao do calculo do projeto executivo (sem tela) */
+function pjAddRoom(n){n=String(n||'').trim();if(!n||S.proj.rooms.some(r=>pk(r.n)===pk(n)))return false;S.proj.rooms.push({n,f:{}});return true}
+function pjAmbsCroqui(){return[...new Set(S.items.filter(i=>!isCab(i)&&!i.hub&&i.amb).map(i=>i.amb).concat(S.ambs||[]))].sort((a,b)=>a.localeCompare(b,'pt'))}
+function pjImportar(){let n=0;pjAmbsCroqui().forEach(x=>{if(pjAddRoom(x))n++});return n}
+function pjPadrao(){let n=0;PJRM.forEach(x=>{if(pjAddRoom(x))n++});return n}
+function pjDetalhe(){const P=S.proj,c=projCalc(),lp=pjLib();return{area:P.area,mk:P.mk,min:P.min,pr:P.pr,tier:P.tier,faixa:PJTL[c.ti],faixas:PJTL,calc:c,incluir:!!(P.on&&!(lp&&S.sup.has('||'+lp.i+'|prj'))),itemNaPlanilha:!!lp,minimoAplicado:c.raw>0&&c.raw<P.min}}
 const pjLib=()=>S.lib.find(p=>/projeto t[ée]cnico/i.test(p.modelo||'')&&/smart4you/i.test(p.marca||''));
 const naRooms=()=>(S.proj.rooms||[]).filter(r=>r.na).map(r=>r.n);
 function naBlock(){const l=naRooms();if(!l.length)return '';return '<div style="margin-top:14pt;border:2px solid #b42318;padding:8pt 10pt;break-inside:avoid"><div style="font-weight:700;color:#b42318;margin-bottom:4pt">AMBIENTES NÃO CONTEMPLADOS (N/A)</div><div class="tx">Os ambientes abaixo estão <b>desconsiderados em sua plenitude</b> nesta proposta de automação: não possuem projeto, equipamentos, cabeamento ou serviços de automação, áudio e vídeo, TI ou câmeras previstos neste orçamento.</div><div class="tx"><b>'+l.map(esc).join(' · ')+'</b></div></div>'}
@@ -242,7 +248,7 @@ document.addEventListener('change',e=>{const el=e.target;if(!el.closest||!el.clo
  else if(['rede','pabx','cam'].includes(el.dataset.f)){P[el.dataset.f]=el.checked}
  else if(['area','mk','min'].includes(el.dataset.f)){P[el.dataset.f]=+el.value||0}
  else return;pjRefresh()});
-const pjAdd=n=>{n=String(n||'').trim();if(!n||S.proj.rooms.some(r=>pk(r.n)===pk(n)))return false;S.proj.rooms.push({n,f:{}});return true};
+const pjAdd=pjAddRoom;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#secJ button');if(!b)return;
  if(b.dataset.del!==undefined){S.proj.rooms.splice(+b.dataset.del,1);return pjRefresh()}
  const a=b.dataset.act;if(a==='add'){const i=$('#secJ [data-new]');if(pjAdd(i.value))pjRefresh();else i.value=''}

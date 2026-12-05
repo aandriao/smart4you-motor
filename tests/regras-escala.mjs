@@ -101,4 +101,10 @@ S.proj={on:true,rooms:[{n:'Sala',f:{ht:true,luz:true}},{n:'Garagem',na:true}],pr
 const pe=M.projEscopo();t('projEscopo: colunas, marcados, N/A e complementares',pe.cols.length===8&&pe.rooms[0].f.ht&&!pe.rooms[0].f.som&&pe.na[0]==='Garagem'&&pe.rooms[1].f.ht===false&&pe.rede&&!pe.pabx&&pe.cnt.ht===1);
 S.cat='';S.items=[{uid:'lp',p:elP,pt:[10,10],pav:'Térreo',amb:'X',disc:'el'},{p:lib[0],pts:[[10,10],[60,10]],len:1,vert:0,qty:1,disc:'el'}];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
 t('legModel sem cabos nao lista cabo',M.legModel(true).E.every(e=>e.kind==='it')&&M.legModel(false).E.some(e=>e.kind==='cab'));
+S.proj={on:true,area:150,rooms:[],rede:true,pabx:false,cam:false,mk:1.3,min:1100,pr:{ht:100,luz:10},tier:{rede:[770,900,1025,1380,2015,2780],pabx:[],cam:[]}};S.sup=new Set();S.ambs=['Sala'];S.items=[{uid:'z1',p:elP,pt:[0,0],pav:'Térreo',amb:'Cozinha'}];
+t('pjAddRoom ignora vazio e repetido',M.pjAddRoom('Sala')&&!M.pjAddRoom(' sala ')&&!M.pjAddRoom(''));
+t('pjImportar traz ambientes do croqui sem repetir',M.pjImportar()===1&&S.proj.rooms.length===2);
+S.proj.rooms[0].f={ht:1,luz:1};S.proj.rooms[1].f={luz:1};const dt=M.pjDetalhe();
+t('pjDetalhe: faixa e valor (itens x mk + rede, minimo)',dt.faixa==='Até 150 m²'&&Math.abs(dt.calc.total-Math.max((100+10+10)*1.3+900,1100))<1e-6&&dt.minimoAplicado===true&&dt.itemNaPlanilha===false);
+t('pjPadrao carrega lista padrao',M.pjPadrao()>10);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
