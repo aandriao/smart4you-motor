@@ -363,7 +363,7 @@ const pk=n=>String(n||'Térreo').toLowerCase().trim(),pavKey=n=>Object.keys(S.pa
  plIt=it=>it.pts?(it.pl||0):plOf(it.pav),inPl=it=>(it.pt||it.pts)?plIt(it)===S.pi:true;
 function pavAt(p){let best=null,ba=1e18;Object.keys(S.pavs).forEach(n=>{const r=S.pavs[n];if(r.pl!==S.pi||!r.reg)return;const[x0,y0,x1,y1]=r.reg;if(p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1){const a=(x1-x0)*(y1-y0);if(a<ba){ba=a;best=n}}});return best}
 /* Em qual pavimento cai um ponto clicado (area marcada, campo Pavimento ou Terreo); pura, sem tela */
-function placePavCore(p,hp){let n=pavAt(p)||String(hp==null?'':hp).trim()||'Térreo';const k=pavKey(n);let novo=false;
+function placePavCore(p,hp,forcar){let n=(forcar&&String(hp==null?'':hp).trim())||pavAt(p)||String(hp==null?'':hp).trim()||'Térreo';const k=pavKey(n);let novo=false;
  if(k){if(S.pavs[k].pl!==S.pi)return{err:'O pavimento “'+k+'” pertence a “'+S.plans[S.pavs[k].pl].label+'”. Troque a planta ativa ou digite outro pavimento no campo “Pavimento”.'};n=k}
  else{S.pavs[n]={pl:S.pi,reg:null,shaft:null,lvl:null};novo=true}
  return{pav:n,novo}}
@@ -1003,9 +1003,9 @@ function renderHubs(){const CA=ctiAcc();let IPC={};try{IPC=ipPlan().m}catch(e){}
  $('#hp').innerHTML=S.hubs.length?'<h2>Centrais e aparelhos alocados</h2>'+S.hubs.map(h=>{const its=S.items.filter(i=>i.hub===h.id),ca=CA[h.id];return `<div style="margin-bottom:8px"><b>${hubName(h)} — ${HT[h.type].n} · ${esc(h.pav)}</b>`+(ca?`<div class="mut">${ca.n} ponto(s) de rede/antena(s) atendido(s) por esta CTI · ${Math.round(ca.m)} m de cabo CAT (TI)</div>`:'')+(its.length?its.map(i=>`<div class="mut">${i.qty}× ${esc(i.p.marca)} ${esc(i.p.modelo)}</div>`).join(''):'<div class="mut">Nenhum aparelho alocado.</div>')+'</div>'}).join(''):''}
 /* Posiciona uma central (QA, CAV ou CTI) na planta ativa (puro, sem tela). tipo: 'QA'|'CAV'|'CTI'; p: ponto {x,y} em pixels da imagem; pavTexto: pavimento digitado (a area desenhada manda).
    Limite de 3 QA por pavimento. Devolve {ok,hub,nome,novoPav} ou {err}. */
-function centralPosicionarCore(tipo,p,pavTexto){
+function centralPosicionarCore(tipo,p,pavTexto,o){o=o||{};
  if(!HT[tipo])return{err:'Tipo de central inválido: use QA, CAV ou CTI.'};
- const r=placePavCore(p,pavTexto);if(r.err)return r;const pav=r.pav;
+ const r=placePavCore(p,pavTexto,!!o.forcar);if(r.err)return r;const pav=r.pav;
  if(tipo==='QA'&&S.hubs.filter(h=>h.type==='QA'&&h.pav.toLowerCase()===pav.toLowerCase()).length>=3)return{err:'Limite de 3 quadros de automação (QA) no pavimento “'+pav+'”.'};
  const h={id:++S.hid,type:tipo,n:++S.hseq[tipo],pav,pt:p};S.hubs.push(h);return{ok:true,hub:h,nome:hubName(h),pav,novoPav:r.novo}}
 function addHub(p){
@@ -1272,17 +1272,28 @@ function redeSugerirAutoCore(o){o=o||{};const cfg=redeConfigPadraoCore(),aceitos
   it.ptc='ok';it.ptsy=ptSys(it.p);if(cdef)it.ptp=cdef.i;
   aceitos.push({uid:uidOf(it),nome,qtd:q,central:hubName(r.c),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorPonto:r.per,metrosTotal:r.per*q,ponto:cdef?cdef.modelo:null})});
  return{ok:true,config:cfg,aceitos,pendentes,avisos}}
-const automacaoPerguntarEl=it=>!!it&&!!it.p&&!isCab(it)&&isIRD(it.p)&&/\btv\b|televis|decoder|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|apple ?tv/.test(txt(it.p))&&!!irPos(it);
+const automacaoPerguntarEl=it=>!!it&&!!it.p&&!isCab(it)&&isIRD(it.p)&&/\btv\b|televis|decoder|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|apple ?tv|\bsplit\b|ar condicionado/.test(txt(it.p))&&!!irPos(it);
 function automacaoPendentesCore(){return S.items.filter(it=>automacaoPerguntarEl(it)&&it.irc===undefined).map(it=>({uid:uidOf(it),nome:(it.p.marca?it.p.marca+' ':'')+it.p.modelo,ambiente:it.amb||it.pav||'',qtd:it.qty||1}))}
-function automacaoPlanoNtlCore(){return Object.values(irPlan()).map(x=>({central:hubName(x.qa),qaId:x.qa.id,aparelhos:x.D,tvs:x.kT,necessarios:x.need,existentes:x.have,adicionar:x.add,maxIguais:8,maxTotal:16,texto:hubName(x.qa)+': '+x.D+' aparelho(s) → '+x.need+' NTL (máx. 8 iguais e 16 no total por NTL); '+(x.add>0?'faltam '+x.add:'atendido')}))}
-function automacaoDefinirCore(uid,sim){const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};if(!automacaoPerguntarEl(it))return{err:'Este equipamento não entra na pergunta de automação.'};
- if(!sim){it.irc='no';return{ok:true,automatizado:false}}
- redeConfigPadraoCore();const r=irCalc(it);if(r.err)return{err:r.err};
+function automacaoPlanoNtlCore(){return Object.values(irPlan()).map(x=>({central:hubName(x.qa),pavimento:x.qa.pav,qaId:x.qa.id,aparelhos:x.D,tvs:x.kT,necessarios:x.need,existentes:x.have,adicionar:x.add,maxIguais:8,maxTotal:16,texto:hubName(x.qa)+': '+x.D+' aparelho(s) → '+x.need+' NTL (máx. 8 iguais e 16 no total por NTL); '+(x.add>0?'faltam '+x.add:'atendido')}))}
+const nz2=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function sistemaControleCore(tipo,pav){const re=tipo==='ac'?/controle.*ar.?condicionado|controle.*\bar\b/:/controle.*audio.*video|controle.*\bav\b/,base=tipo==='ac'?'Controle de Ar Condicionado':'Controle de Áudio e Vídeo',pn=nz2(pav);
+ const cand=S.sys.filter(x=>x.disc==='au'&&re.test(nz2(x.name)));
+ const pavs=[...new Set([...S.hubs.map(h=>h.pav),...S.items.map(i=>i.pav),...Object.keys(S.pavs||{})].filter(Boolean).map(nz2))];
+ let x=pn?cand.find(c=>nz2(c.name).includes(pn)):null;
+ if(!x)x=cand.find(c=>!pavs.some(v=>v&&nz2(c.name).includes(v)));
+ if(x)return{sys:x,criado:false};
+ const r=sistemaAdicionarCore('au',pav?base+' ('+pav+')':base);return r.err?{err:r.err}:{sys:r.sys,criado:true}}
+function automacaoDefinirCore(uid,sim,o){o=o||{};const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};if(!automacaoPerguntarEl(it))return{err:'Este equipamento não entra na pergunta de automação.'};
+ if(!sim){it.irc='no';delete it.irNtl;return{ok:true,automatizado:false}}
+ redeConfigPadraoCore();const ntl=o.ntl!==false;let r={};if(ntl){r=irCalc(it);if(r.err)return{err:r.err}}
+ const ac=/\bsplit\b|ar condicionado/.test(txt(it.p)),pavIt=(irPos(it)||{}).pav||it.pav||'',sc=ntl?sistemaControleCore(ac?'ac':'av',pavIt):null;if(sc&&sc.err)return{err:sc.err};
  let ponto=null;if(it.pt&&!it.ptAut){const q=ptCore2('au',it.pt,{amb:it.amb,hubPav:it.pav});if(q.err)return{err:q.err};q.item.qty=it.qty||1;q.item.ptDe=uidOf(it);it.ptAut=uidOf(q.item);ponto=q.item.p.modelo}
  else if(it.ptAut){const e=S.items.find(i=>i.uid===it.ptAut);if(e)e.qty=it.qty||1}
- it.irc='ok';if(it.prog===false)it.prog=true;
+if(ntl){it.irc='ok';it.irNtl=true;it.irs=sc.sys.id}else{it.irc='no';it.irNtl=false}if(it.prog===false)it.prog=true;
+ const pr=irPr(),avisos=[];if(ntl&&!pr.ire)avisos.push('Produto AC-IRE-1-FE não encontrado na biblioteca: o emissor de IR não foi incluído.');
+ if(!ntl)return{ok:true,automatizado:true,ligadoNtl:false,ponto,avisos,plano:null};
  const pl=automacaoPlanoNtlCore().find(x=>x.qaId===r.qa.id)||null;
- return{ok:true,automatizado:true,central:hubName(r.qa),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorAparelho:r.per,metrosTotal:r.per*(it.qty||1),ponto,plano:pl}}
+ return{ok:true,automatizado:true,ligadoNtl:true,emissor:pr.ire?pr.ire.modelo:null,sistema:{id:sc.sys.id,name:sc.sys.name,criado:sc.criado},avisos,pavimento:r.qa.pav,central:hubName(r.qa),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorAparelho:r.per,metrosTotal:r.per*(it.qty||1),ponto,plano:pl}}
 const cat05P=p=>!!p&&isM(p)&&/cat ?0?5e?\b/i.test((p.modelo||'')+' '+(p.desc||''));
 const cabOk=(p,d)=>cat06P(p)?(d==='ti'||d==='av'):cat05P(p)?(d==='au'||d==='av'||d==='ti'):p.cat===d;
 function cabosDaDisciplinaCore(d){return{ok:true,disc:d,cabos:S.lib.filter(p=>isM(p)&&cabOk(p,d)).sort((x,y)=>(x.marca||'').localeCompare(y.marca||'','pt')||(x.modelo||'').localeCompare(y.modelo||'','pt')).map(p=>({i:p.i,marca:p.marca,modelo:p.modelo,desc:p.desc,prod:p.prod,categoria:cat06P(p)?'CAT06':cat05P(p)?'CAT05':'outro'}))}}

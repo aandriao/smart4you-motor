@@ -574,4 +574,49 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok cabos por disciplina');
 }
 
+
+// centrais em qualquer pavimento: o pavimento escolhido manda mesmo com area desenhada de outro; varias por pavimento
+{
+  const mm = createMotor(S);
+  const sv={hubs:S.hubs,hid:S.hid,hseq:S.hseq,pavs:S.pavs,plans:S.plans,pi:S.pi};
+  S.hubs=[];S.hid=0;S.hseq={QA:0,CAV:0,CTI:0};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:[0,0,1000,1000],shaft:null,lvl:0},'Superior':{pl:0,reg:null,shaft:null,lvl:1}};
+  let r=mm.centralPosicionarCore('QA',[100,100],'Superior'); assert.equal(r.pav,'Térreo'); // sem forçar, a área desenhada manda
+  r=mm.centralPosicionarCore('QA',[110,100],'Superior',{forcar:true}); assert.equal(r.pav,'Superior');
+  r=mm.centralPosicionarCore('QA',[120,100],'Superior',{forcar:true}); assert.equal(r.pav,'Superior'); // mais de um QA por pavimento
+  r=mm.centralPosicionarCore('CAV',[130,100],'Superior',{forcar:true}); assert.equal(r.pav,'Superior');
+  r=mm.centralPosicionarCore('CTI',[140,100],'Superior',{forcar:true}); assert.equal(r.pav,'Superior');
+  r=mm.centralPosicionarCore('CTI',[150,100],'Novo Pav',{forcar:true}); assert.equal(r.pav,'Novo Pav'); assert.equal(r.novoPav,true);
+  assert.equal(S.hubs.filter(h=>h.type==='QA'&&h.pav==='Superior').length,2);
+  Object.assign(S,sv);
+  console.log('ok centrais por pavimento');
+}
+
+
+// automatizar: AC-IRE-1-FE no sistema 'Controle de ... (pavimento)'; NTL opcional por aparelho
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:5,prog:7,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'M','CAT05 UTP','cabo cat5','m','au'),mk(1,'S4Y','PTAUTOM 1','ponto','un','au'),mk(2,'Scenario','EB-NTL1','netlink','un','au'),mk(3,'LG','TV 55','televisor smart tv','un','av'),mk(4,'Fujitsu','Split 12000','ar condicionado split','un','el'),mk(5,'Scenario','AC-IRE-1-FE','emissor de ir','un','au')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,sid:S.sid,pavs:S.pavs,wps:S.wps,ipNo:S.ipNo,ntlNo:S.ntlNo,pick:S.pick,mqPref:S.mqPref};
+  S.lib=L;S.cfg={};S.sys=[];S.sid=0;S.pick={};S.mqPref={};S.pavs={};S.wps=[];S.ipNo={};S.ntlNo={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'tv',p:L[3],pt:[250,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av'},{uid:'ac',p:L[4],pt:[100,50],pav:'Térreo',amb:'Quarto',qty:2,disc:'el'},{uid:'tv2',p:L[3],pt:[50,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}];
+  assert.equal(mm.automacaoPendentesCore().length,3); // TV, TV e ar condicionado perguntam
+  let r=mm.automacaoDefinirCore('tv',true); assert.equal(r.ligadoNtl,true,JSON.stringify(r)); assert.equal(r.sistema.name,'Controle de Áudio e Vídeo (Térreo)'); assert.equal(r.sistema.criado,true); assert.equal(r.emissor,'AC-IRE-1-FE'); assert.equal(r.pavimento,'Térreo');
+  r=mm.automacaoDefinirCore('ac',true); assert.equal(r.sistema.name,'Controle de Ar Condicionado (Térreo)');
+  assert.equal(mm.automacaoDefinirCore('tv2',true).sistema.criado,false); // reaproveita o sistema do pavimento
+  const sy=n=>S.sys.find(x=>x.name===n).id;
+  assert.equal(S.items.find(i=>i.uid==='tv').irs,sy('Controle de Áudio e Vídeo (Térreo)'));
+  const ire=mm.linkItems().filter(l=>l.sub==='ire'); assert.ok(ire.length>=2,JSON.stringify(ire.map(x=>[x.sys,x.qty])));
+  assert.ok(ire.every(l=>l.p===L[5]&&l.disc==='au'&&l.inst!==false&&l.prog!==false));
+  assert.equal(ire.find(l=>l.sys===sy('Controle de Ar Condicionado (Térreo)')).qty,2);
+  // não ligado na NTL: sem IRE/CAT05/NTL
+  S.items.push({uid:'tv3',p:L[3],pt:[60,160],pav:'Térreo',amb:'Sala',qty:1,disc:'av'});
+  r=mm.automacaoDefinirCore('tv3',true,{ntl:false}); assert.equal(r.ligadoNtl,false); assert.equal(S.items.find(i=>i.uid==='tv3').irc,'no');
+  assert.equal(mm.automacaoPlanoNtlCore()[0].pavimento,'Térreo');
+  Object.assign(S,sv);
+  console.log('ok automacao IRE por sistema');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
