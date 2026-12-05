@@ -496,6 +496,23 @@ function marginCore(rows,P){
  const keepPct=P.keep==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(c0(P.altE),100)/100;
  const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
  return{V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
+/* Margem de contribuicao e liberacao da venda (sem tela). Minimo em S.cfg.mcMin (padrao 25%). Abaixo do minimo a venda so e liberada com aprovacao do admin gravada no projeto (S.aprov),
+   valida apenas para os mesmos valores (assinatura); qualquer mudanca de preco, custo ou premissa invalida a aprovacao. O selo (assinatura do admin) e gerado e conferido pela tela. */
+const mcMin=()=>{const v=+(S.cfg&&S.cfg.mcMin);return v>0?v:25};
+function mcCore(rows,P){const m=marginCore(rows,P);return{V:m.V,mg:m.mg,mcPct:m.V?m.mg/m.V*100:0,sig:[m.V,m.mg,m.CMV,m.CS].map(x=>Math.round(x*100)).join(':')}}
+function vendaLiberada(rows,P,o){o=o||{};const m=mcCore(rows,P),min=mcMin(),abaixo=m.V>0&&m.mcPct<min-1e-9,a=S.aprov||null,sigOk=!!(a&&a.sig===m.sig),aprovada=abaixo&&sigOk&&o.seloOk!==false;
+ return{V:m.V,mg:m.mg,mcPct:m.mcPct,sig:m.sig,minimo:min,abaixo,aprovada,pendente:abaixo&&!aprovada,ok:!abaixo||aprovada,aprov:a,aprovInvalida:!!(a&&(!sigOk||o.seloOk===false)),pedido:S.pedidoAprov||null}}
+function pedirAprovacaoCore(rows,P,o){o=o||{};const m=mcCore(rows,P),min=mcMin(),f=x=>x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ if(!(m.V>0&&m.mcPct<min-1e-9))return{err:'A margem de contribuição está em '+f(m.mcPct)+'% (mínimo '+f(min)+'%): não precisa de aprovação.'};
+ S.pedidoAprov={sig:m.sig,quando:new Date().toISOString(),quem:o.quem||''};
+ const assunto='Aprovação de desconto — '+(o.cliente||'cliente')+(o.obra?' ('+o.obra+')':''),
+  texto='Preciso da sua aprovação para uma venda abaixo da margem de contribuição mínima.\n\nCliente: '+(o.cliente||'—')+(o.obra?'\nObra: '+o.obra:'')+'\nValor da venda: R$ '+f(m.V)+'\nMargem de contribuição: '+f(m.mcPct)+'% (mínimo '+f(min)+'%)'+(o.quem?'\nSolicitante: '+o.quem:'')+'\n\nSegue em anexo o arquivo do projeto. Abra-o no sistema, aprove (ou não) e me devolva o arquivo.';
+ return{ok:true,sig:m.sig,mcPct:m.mcPct,V:m.V,minimo:min,assunto,texto}}
+function aprovarMargemCore(rows,P,o){o=o||{};const m=mcCore(rows,P),min=mcMin();
+ if(!(m.V>0&&m.mcPct<min-1e-9))return{err:'Não há o que aprovar: a margem de contribuição não está abaixo do mínimo.'};
+ if(!String(o.por||'').trim())return{err:'Informe quem aprova.'};
+ S.aprov={sig:m.sig,mcPct:m.mcPct,V:m.V,minimo:min,por:String(o.por).trim(),nota:String(o.nota||'').trim(),quando:new Date().toISOString(),selo:o.selo||''};S.pedidoAprov=null;return{ok:true,aprov:S.aprov}}
+function revogarAprovacaoCore(){const t=!!S.aprov;S.aprov=null;return{ok:true,tinha:t}}
 /* Núcleo do pedido de compras (sem tela): produtos do orçamento → grupos fornecedor/estágio com custo */
 function purchList(rows){const g={};(rows||[]).forEach(r=>{const p=r.p;if(r.pg||r.prj||/^serv/i.test(p.un)||!(p.prod>0||p.cp>0))return;const k=p.i,x=g[k]=g[k]||{p,q:0};x.q+=r.q});return Object.values(g)}
 function purchCore(L,byF){const A={};
@@ -510,13 +527,14 @@ function purchCore(L,byF){const A={};
 const rowV=r=>(r.va||0)+(r.b||0)+r.c;
 /* Formato do arquivo de projeto (sem tela) */
 function pjPack(inp,plans){
- return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i}))}}
+ return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i})),aprov:S.aprov||null,pedidoAprov:S.pedidoAprov||null}}
 /* Restaura o estado a partir do arquivo de projeto (sem tela); np = plantas já decodificadas */
 function pjRestore(d,np){
  S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;
  S.lib=d.lib||[];S.oldLib=null;if(d.leg)S.leg=d.leg;S.hubs=d.hubs||[];S.hid=d.hid||0;S.hseq=d.hseq||{QA:0,CAV:0,CTI:0};S.sys=d.sys||[];S.sid=d.sid||0;S.pick=d.pick||{};S.sup=new Set(d.sup||[]);S.ntlNo=d.ntlNo||{};S.ambs=d.ambs||[];S.wps=d.wps||[];S.ipNo=d.ipNo||{};
  S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
  S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
+ S.aprov=d.aprov||null;S.pedidoAprov=d.pedidoAprov||null;
  S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
 /* Atualiza os itens do projeto com a biblioteca nova (S.oldLib = a do projeto; S.lib = a planilha nova); pura, sem tela */
 function pjUpdCore(){
@@ -554,4 +572,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

@@ -107,4 +107,17 @@ t('pjImportar traz ambientes do croqui sem repetir',M.pjImportar()===1&&S.proj.r
 S.proj.rooms[0].f={ht:1,luz:1};S.proj.rooms[1].f={luz:1};const dt=M.pjDetalhe();
 t('pjDetalhe: faixa e valor (itens x mk + rede, minimo)',dt.faixa==='Até 150 m²'&&Math.abs(dt.calc.total-Math.max((100+10+10)*1.3+900,1100))<1e-6&&dt.minimoAplicado===true&&dt.itemNaPlanilha===false);
 t('pjPadrao carrega lista padrao',M.pjPadrao()>10);
+// margem de contribuicao minima: abaixo de 25% so libera com aprovacao do admin, valida para os mesmos valores
+const rowsM=[{p:{marca:'M',modelo:'X',prod:100,inst:0,prog:0,cp:90,ci:0,cg:0,un:'un'},d:'av',sys:null,amb:'',q:1,va:1000,b:0,c:0,cm:900,ci:0,cg:0,qi:0,qg:0}];
+const PM={imp:0,car:0,sel:0,ent:0,par:0,ven:0,arq:0,keep:'',altE:0};
+S.aprov=null;S.cfg.mcMin=0;const v1=M.vendaLiberada(rowsM,PM);
+t('margem 10% < 25% bloqueia sem aprovacao',v1.abaixo&&v1.pendente&&!v1.ok&&Math.abs(v1.mcPct-10)<1e-6&&v1.minimo===25);
+const rqa=M.pedirAprovacaoCore(rowsM,PM,{cliente:'Fulano',obra:'Casa',quem:'Joao'});t('pedido gera texto e assinatura',rqa.ok&&/Fulano/.test(rqa.texto)&&/10,00%/.test(rqa.texto)&&rqa.assunto.includes('Fulano')&&S.pedidoAprov.sig===v1.sig);
+t('aprovar exige nome',!!M.aprovarMargemCore(rowsM,PM,{por:''}).err);
+t('aprovar grava e libera',M.aprovarMargemCore(rowsM,PM,{por:'Admin',nota:'ok',selo:'x'}).ok&&M.vendaLiberada(rowsM,PM).ok&&M.vendaLiberada(rowsM,PM).aprovada&&S.pedidoAprov===null);
+t('selo invalido derruba a aprovacao',!M.vendaLiberada(rowsM,PM,{seloOk:false}).ok);
+const rows2=[{...rowsM[0],va:900}];t('mudou valor: aprovacao nao vale mais',!M.vendaLiberada(rows2,PM).ok&&M.vendaLiberada(rows2,PM).aprovInvalida);
+const rows3=[{...rowsM[0],cm:700}];t('margem 30% libera sem aprovacao',M.vendaLiberada(rows3,PM).ok&&!M.vendaLiberada(rows3,PM).abaixo&&!!M.pedirAprovacaoCore(rows3,PM).err);
+S.cfg.mcMin=40;t('minimo configuravel',M.vendaLiberada(rows3,PM).abaixo);S.cfg.mcMin=0;
+t('revogar',M.revogarAprovacaoCore().tinha&&!M.vendaLiberada(rowsM,PM).ok);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
