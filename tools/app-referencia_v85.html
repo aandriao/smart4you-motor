@@ -1254,6 +1254,19 @@ function sistemaRenomearCore(id,nome){const x=S.sys.find(y=>y.id===+id);if(!x)re
  if(!n)return{err:'Informe o nome do sistema.'};if(n.length>60)return{err:'O nome do sistema pode ter até 60 caracteres.'};
  if(S.sys.some(y=>y.id!==x.id&&y.disc===x.disc&&y.name.toLowerCase()===n.toLowerCase()))return{err:'Já existe um sistema chamado “'+n+'” em '+CATS[x.disc]+'.'};
  const antes=x.name;x.name=n;return{ok:true,sys:x,antes}}
+function redeConfigPadraoCore(){S.cfg=S.cfg||{};const c=S.cfg,d={ptSob:3,ptSobV:6,ptPd:30,lkMode:'man'};for(const k in d)if(c[k]===undefined||c[k]==='')c[k]=d[k];
+ if(c.cab6===undefined||c.cab6===''||!S.lib[+c.cab6]){const L=S.lib.filter(p=>isM(p)&&/cat ?0?[567]/i.test(p.modelo+' '+p.desc)),x=L.find(p=>/cat0?6\b/i.test(p.modelo))||L.find(p=>/cat ?0?6\b/i.test(p.modelo+' '+p.desc));if(x)c.cab6=x.i}
+ return{sobra:c.ptSob,sobraAv:c.ptSobV,perda:c.ptPd,modo:c.lkMode,cab6:c.cab6===undefined||c.cab6===''?null:+c.cab6}}
+function redeSugerirAutoCore(o){o=o||{};const cfg=redeConfigPadraoCore(),aceitos=[],pendentes=[],avisos=[];
+ const alvo=i=>ptEl(i)&&(isAVN(i.p)||isWF(i.p)||isWT(i.p)||(o.cameras&&isCam(i.p)));
+ const PP=S.lib.filter(p=>/ptcab/i.test(p.modelo||''));if(!PP.length)avisos.push('Produto PTCAB não encontrado na biblioteca: o cabo foi calculado, mas o ponto de rede não foi incluído.');
+ if(cfg.cab6===null)avisos.push('Cabo CAT06 não encontrado na biblioteca.');
+ S.items.forEach(it=>{if(!alvo(it)||it.ptc!==undefined)return;const nome=(it.p.marca?it.p.marca+' ':'')+it.p.modelo+' — '+(it.amb||it.pav||'sem ambiente'),r=ptCalc(it);
+  if(r.err){pendentes.push({uid:uidOf(it),nome,err:r.err});return}
+  const q=it.qty||1,cnt=ptCount(),cdef=(PP.find(p=>cnt+q<=10?/ptcab ?1$/i.test(p.modelo.trim()):/ptcab ?10$/i.test(p.modelo.trim()))||PP[0]);
+  it.ptc='ok';it.ptsy=ptSys(it.p);if(cdef)it.ptp=cdef.i;
+  aceitos.push({uid:uidOf(it),nome,qtd:q,central:hubName(r.c),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorPonto:r.per,metrosTotal:r.per*q,ponto:cdef?cdef.modelo:null})});
+ return{ok:true,config:cfg,aceitos,pendentes,avisos}}
 function itensMoverSistemaCore(sel,disc,sysId){sel=sel||{};if(!CATS[disc])return{err:'Disciplina inválida.'};
  const ns=sysId==null||sysId===''?null:+sysId;if(ns!==null){const x=S.sys.find(y=>y.id===ns);if(!x)return{err:'Sistema não encontrado.'};if(x.disc!==disc)return{err:'Esse sistema pertence a outra disciplina.'}}
  const m=it=>(sel.disc===undefined||catI(it)===sel.disc)&&(sel.sys===undefined||(it.sys||null)===(sel.sys==null?null:+sel.sys))&&(sel.pi===undefined||String(it.p.i)===String(sel.pi))&&(sel.amb===undefined||(it.amb||'')===sel.amb)&&(sel.uids===undefined||sel.uids.includes(uidOf(it)));

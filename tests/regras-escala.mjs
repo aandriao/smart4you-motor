@@ -368,4 +368,34 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok itensMoverSistemaCore');
 }
 
+
+// redeSugerirAutoCore: TV, Wi-Fi etc. ganham PTCAB + CAT06 ortogonal a partir da CTI (3 m em cada ponta, 30% de perda)
+{
+  const mm = createMotor(S);
+  const L = [
+    {i:0,marca:'M',modelo:'CAT06 UTP',desc:'cabo cat6',un:'m',prod:2,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'ti',sym:'gen'},
+    {i:1,marca:'S4Y',modelo:'PTCAB 1',desc:'ponto de rede',un:'un',prod:50,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'ti',sym:'gen'},
+    {i:2,marca:'LG',modelo:'TV 65',desc:'televisor smart tv',un:'un',prod:5000,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'av',sym:'gen'},
+    {i:3,marca:'M',modelo:'AP Wi-Fi Teto',desc:'wi-fi teto',un:'un',prod:900,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'ti',sym:'gen'}];
+  const sv = {lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps};
+  S.lib = L; S.cfg = {}; S.pavs = {}; S.wps = []; S.plans = [{label:'P',img:null,pxm:50}]; S.pi = 0;
+  S.sys = [{id:1,disc:'ti',name:'Rede cabeada'},{id:2,disc:'ti',name:'Wi-Fi'}];
+  S.hubs = [{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items = [{uid:'tv',p:L[2],pt:[250,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av'},{uid:'ap',p:L[3],pt:[100,0],pav:'Térreo',amb:'Sala',qty:1,disc:'ti'}];
+  const r = mm.redeSugerirAutoCore();
+  assert.equal(r.config.perda,30); assert.equal(r.config.modo,'man'); assert.equal(r.config.cab6,0);
+  assert.equal(r.aceitos.length,2,JSON.stringify(r));
+  const tv = r.aceitos.find(x=>x.uid==='tv');
+  // 8 m ortogonais + 5,4 m de subida/descida + 6 m (3 m em cada ponta) = 19,4 m; com 30%: 26 m
+  assert.ok(Math.abs(tv.planta-8)<1e-9); assert.ok(Math.abs(tv.sobras-6)<1e-9); assert.equal(tv.perdaPct,30); assert.equal(tv.metrosPorPonto,26); assert.equal(tv.ponto,'PTCAB 1');
+  assert.equal(S.items[0].ptc,'ok'); assert.equal(S.items[0].ptp,1);
+  assert.equal(mm.redeSugerirAutoCore().aceitos.length,0); // idempotente
+  S.items.push({uid:'tv2',p:L[2],pt:[50,50],pav:'Térreo',amb:'Quarto',qty:1,disc:'av'}); S.items[2].ptc='no';
+  assert.equal(mm.redeSugerirAutoCore().aceitos.length,0); // dispensado fica dispensado
+  S.hubs=[]; S.items.push({uid:'tv3',p:L[2],pt:[50,50],pav:'Térreo',amb:'Q',qty:1,disc:'av'});
+  const r3 = mm.redeSugerirAutoCore(); assert.equal(r3.pendentes.length,1); assert.match(r3.pendentes[0].err,/CTI/);
+  Object.assign(S,sv);
+  console.log('ok redeSugerirAutoCore');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
