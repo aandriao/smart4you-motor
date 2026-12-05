@@ -647,4 +647,26 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok cabos automaticos');
 }
 
+
+// sistema/ambiente dos cabos e pontos automaticos seguem o sistema do equipamento (nao o da aceitacao) e nao usam o pavimento como ambiente
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10+i,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Nexans','NexansCAT06','cabo cat6','m','ti'),mk(1,'Cliente','Wifi Teto','wi-fi teto','un','ti'),mk(2,'S4Y','PTCAB1','ponto','un','ti')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,sid:S.sid,pavs:S.pavs,wps:S.wps,pick:S.pick,linkCab:S.linkCab};
+  S.lib=L;S.cfg={};S.pick={};S.linkCab={};S.pavs={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.sys=[{id:16,disc:'ti',name:'Sistema Central de TI'},{id:20,disc:'ti',name:'Rede Wi-Fi'},{id:21,disc:'ti',name:'Rede Cabeada'}];S.sid=21;
+  S.hubs=[{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'w1',p:L[1],pt:[250,100],pav:'Térreo',amb:'',qty:1,disc:'ti',ptc:'ok',ptp:2,ptsy:16,sys:20},{uid:'w2',p:L[1],pt:[250,200],pav:'Térreo',amb:'Lareira',qty:1,disc:'ti',ptc:'ok',ptp:2,ptsy:16,sys:20}];
+  mm.redeConfigPadraoCore();
+  const li=mm.linkItems().filter(l=>l.sub==='wt'||l.sub==='avp');
+  assert.ok(li.length>=2); li.forEach(l=>assert.equal(l.sys,20,JSON.stringify([l.sub,l.sys]))); // segue o sistema do equipamento (Rede Wi-Fi), não o 'Central de TI' da aceitação
+  const sub=li.map(l=>l.amb); assert.ok(sub.includes('Lareira')); assert.ok(!sub.includes('Térreo')); // pavimento nunca vira ambiente
+  assert.ok(sub.some(a=>/Wi-Fi de teto.*Térreo/.test(a)||/Pontos de rede.*Térreo/.test(a)),JSON.stringify(sub));
+  // sem sistema no equipamento: segue o nome do sistema (Wi-Fi) em vez do primeiro
+  S.items.forEach(i=>{delete i.sys;delete i.ptsy}); mm.linkItems().filter(l=>l.sub==='wt').forEach(l=>assert.equal(l.sys,20));
+  Object.assign(S,sv);
+  console.log('ok sistema e ambiente dos links');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
