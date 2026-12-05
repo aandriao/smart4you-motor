@@ -1257,7 +1257,21 @@ function cliSalvarNaLista(lista,d){const r=cliNormalizarCore(d);if(r.err)return 
  if(i>=0)L[i]=r.cli;else L.push(r.cli);return{ok:true,lista:L,cli:r.cli}}
 /* Situacao e resumo do cliente a partir dos orcamentos dele [{id,data(AAAA-MM-DD),valor,situacao}].
    cliente = ao menos 1 orcamento Aprovado/Vendido; prospect = tem orcamentos e nenhum aprovado (para acoes futuras); novo = sem orcamentos. */
-const SIT_VENDA=/^(aprovad|vendid|fechad|contratad)/i,SIT_PERDA=/^(perdid|recusad|cancelad|declinad)/i;
+/* Etapas do funil comercial do orcamento (definidas pelo dono). "Perdido" fica fora do funil (orcamento encerrado sem venda).
+   Venda = a partir de "Assinado". Bloqueios de margem/comissao valem para avancar a partir de "Fechamento". */
+const ETAPAS=['Contato frio','Reunião','Primeiro orçamento','Orçamento ajustado','Negociação','Fechamento','Assinado','Pago','Execução de obra','Entregue'],ETAPA_PERDIDO='Perdido',ETAPA_VENDA=6,ETAPA_TRAVA=5;
+const etKey=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function etapaInfoCore(sit){const k=etKey(sit),i=ETAPAS.findIndex(e=>etKey(e)===k);
+ if(i>=0)return{etapa:ETAPAS[i],idx:i,noFunil:true,venda:i>=ETAPA_VENDA,perdido:false,aberta:i<ETAPA_VENDA,proxima:ETAPAS[i+1]||null};
+ if(/^(perdid|recusad|cancelad|declinad)/.test(k))return{etapa:ETAPA_PERDIDO,idx:-1,noFunil:false,venda:false,perdido:true,aberta:false,proxima:null};
+ if(/^(aprovad|vendid|contratad)/.test(k))return{etapa:'Assinado',idx:ETAPA_VENDA,noFunil:true,venda:true,perdido:false,aberta:false,proxima:ETAPAS[ETAPA_VENDA+1],legado:true};
+ if(/^(em elabora|enviad|em revis)/.test(k))return{etapa:'Primeiro orçamento',idx:2,noFunil:true,venda:false,perdido:false,aberta:true,proxima:ETAPAS[3],legado:true};
+ return{etapa:ETAPAS[0],idx:0,noFunil:true,venda:false,perdido:false,aberta:true,proxima:ETAPAS[1],legado:true}}
+/* Pode mover o orcamento para a etapa 'para'? Avancar a partir de Fechamento exige margem e comissao liberadas (vl = resultado de vendaLiberada). Perdido e voltar etapas sempre pode. */
+function podeMoverEtapaCore(de,para,vl){const a=etapaInfoCore(de),b=etapaInfoCore(para);if(b.perdido||(b.idx>=0&&b.idx<=Math.max(a.idx,0)&&!a.perdido))return{ok:true};
+ if(b.idx>=ETAPA_TRAVA&&vl&&vl.ok===false){const m=vl.margemOk===false,e=vl.espec&&vl.espec.ok===false;return{err:'Não é possível avançar para “'+b.etapa+'”: '+(m&&e?'margem de contribuição abaixo do mínimo e comissão do especificador acima do limite, ambas sem aprovação do admin.':m?'margem de contribuição abaixo do mínimo sem aprovação do admin.':'comissão do especificador acima do limite sem aprovação do admin.'),bloqueado:true}}
+ return{ok:true}}
+const SIT_VENDA={test:x=>etapaInfoCore(x).venda},SIT_PERDA={test:x=>etapaInfoCore(x).perdido};
 function cliResumoCore(orcs){const L=(orcs||[]).filter(o=>o&&o.id!==undefined),cmp=(a,b)=>String(b.data||'').localeCompare(String(a.data||'')),vendas=L.filter(o=>SIT_VENDA.test(String(o.situacao||''))).sort(cmp),todos=L.slice().sort(cmp);
  const abertos=L.filter(o=>!SIT_VENDA.test(String(o.situacao||''))&&!SIT_PERDA.test(String(o.situacao||'')));
  return{situacao:vendas.length?'cliente':L.length?'prospect':'novo',nOrcamentos:L.length,nCompras:vendas.length,totalComprado:vendas.reduce((s,o)=>s+(+o.valor||0),0),totalOrcado:L.reduce((s,o)=>s+(+o.valor||0),0),
