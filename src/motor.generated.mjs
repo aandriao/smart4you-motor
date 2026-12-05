@@ -555,7 +555,7 @@ function espDefinirCore(d){d=d||{};if(d.nome===undefined&&d.com===undefined&&!d.
  if(S.aprovEspec&&S.aprovEspec.sig!==espSig(S.espec))S.aprovEspec=null;if(S.pedidoEspec&&S.pedidoEspec.sig!==espSig(S.espec))S.pedidoEspec=null;
  return{ok:true,espec:S.espec,acima:com>espMax()+1e-9,limite:espMax()}}
 /* Cadastro de especificador (registro do banco de especificadores): normaliza e valida. Nao mexe no projeto.
-   Campos: nome (completo), empresa, cargo, tels[] (ou tel), email, endereco, nasc (AAAA-MM-DD), rt (% de RT/comissao padrao sugerida), socios[] (ids de outros especificadores da mesma empresa), obs. */
+   Campos: nome (completo), empresa, cargo, tels[] (ou tel), email, site, instagram (@perfil), endereco, orcou2a (orcou nos ultimos 2 anos, vindo da planilha historica; depois e calculado dos orcamentos), origem, nasc (AAAA-MM-DD), rt (% de RT/comissao padrao sugerida), socios[] (ids de outros especificadores da mesma empresa), obs. */
 function espNormalizarCore(d){d=d||{};const nome=String(d.nome||'').trim();if(!nome)return{err:'Informe o nome completo.'};
  const email=String(d.email||'').trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return{err:'E-mail inválido.'};
  let nasc=String(d.nasc||'').trim();if(nasc){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(nasc),dt=m&&new Date(nasc+'T00:00:00Z');if(!m||isNaN(dt)||dt.getUTCMonth()+1!==+m[2]||dt.getUTCDate()!==+m[3]||+m[1]<1900||dt>new Date())return{err:'Data de nascimento inválida (use AAAA-MM-DD).'}}
@@ -563,7 +563,9 @@ function espNormalizarCore(d){d=d||{};const nome=String(d.nome||'').trim();if(!n
  const tels=[...new Set((Array.isArray(d.tels)?d.tels:[d.tel]).map(x=>String(x||'').trim()).filter(Boolean))];
  const id=d.id||('esp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
  const socios=[...new Set((d.socios||[]).map(String).filter(x=>x&&x!==id))];
- return{ok:true,esp:{id,nome,empresa:String(d.empresa||'').trim(),cargo:String(d.cargo||'').trim(),tels,email,endereco:String(d.endereco||'').trim(),nasc,rt:rtRaw,socios,obs:String(d.obs||'').trim()}}}
+ const insta=(()=>{let x=String(d.instagram||'').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/[\/?#].*$/,'').replace(/^@+/,'').replace(/\s+/g,'');return x?'@'+x.toLowerCase():''})();
+ let site=String(d.site||'').trim();if(site&&!/^https?:\/\//i.test(site))site='https://'+site.replace(/^\/+/,'');
+ return{ok:true,esp:{id,nome,empresa:String(d.empresa||'').trim(),cargo:String(d.cargo||'').trim(),tels,email,site,instagram:insta,endereco:String(d.endereco||'').replace(/\u00a0/g,' ').trim(),nasc,rt:rtRaw,socios,orcou2a:!!d.orcou2a,origem:String(d.origem||'').trim(),obs:String(d.obs||'').trim()}}}
 /* Aplica um cadastro na lista (retorna nova lista) e liga sócios nos dois sentidos (se A tem B como sócio, B passa a ter A). */
 function espSalvarNaLista(lista,d){const r=espNormalizarCore(d);if(r.err)return r;let L=(lista||[]).map(x=>Object.assign({},x));const i=L.findIndex(x=>x.id===r.esp.id);
  if(i>=0)L[i]=r.esp;else{if(L.some(x=>x.nome.toLowerCase()===r.esp.nome.toLowerCase()&&x.email.toLowerCase()===r.esp.email.toLowerCase()))return{err:'Já existe um especificador com esse nome e e-mail.'};L.push(r.esp)}
