@@ -301,4 +301,23 @@ t('dimmer confirmado deixa de ser estimado',cDm.dim===1&&cDm.est===false);
 const clR=M.circuitosLuzCore([{p:libC[0],qty:2,sys:1},{p:libC[2],qty:3,sys:1}],[{id:1,disc:'au',name:'Automação térreo'}]);
 t('sistema soma RGB e texto inclui RGB',clR.length===1&&clR[0].rgb===2&&clR[0].dim===3&&M.circuitosTextoCore(clR[0])==='3 dimerizável(is) · 2 RGB (estimado)'.replace(' (estimado)',''));
 t('sistema so com RGB aparece',M.circuitosLuzCore([{p:libC[0],qty:1,sys:1}],[{id:1,disc:'au',name:'A'}]).length===1);
+// preco final distribuido nas linhas (proposta final e contrato)
+const rowsG=[{p:{marca:'M',modelo:'A',prod:1,inst:1,prog:1,cp:1,ci:1,cg:1,un:'un'},d:'au',sys:null,amb:'',q:1,va:10000,b:1500,c:500,cm:6000,ci:300,cg:100,qi:1,qg:1},
+ {p:{marca:'M',modelo:'B',prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,un:'un'},d:'av',sys:null,amb:'',q:1,va:7000,b:0,c:0,cm:5000,ci:0,cg:0,qi:0,qg:0},
+ {p:{marca:'M',modelo:'C',prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,un:'un'},d:'ti',sys:null,amb:'',q:1,va:1000.33,b:0,c:0,cm:500,ci:0,cg:0,qi:0,qg:0}];
+const soma=rs=>Math.round(rs.reduce((a,x)=>a+(x.va||0)+(x.b||0)+(x.c||0),0)*100);
+const V0g=soma(rowsG)/100;
+for(const modo of ['margem','valor']){
+ const gl=M.gorduraLinhasCore(rowsG,PC,{pct:7.77,desc:{tipo:'rs',valor:333.33}},{modo});
+ t('['+modo+'] linhas somam exatamente o preco final em centavos',gl.ok&&soma(gl.rows)===Math.round(gl.preco*100)&&gl.modo===modo);
+ t('['+modo+'] todos os valores em centavos e nao negativos',gl.rows.every(x=>[x.va,x.b,x.c].every(v=>v>=0&&Math.abs(v*100-Math.round(v*100))<1e-6)));
+ const g0=M.gorduraLinhasCore(rowsG,PC,{pct:0},{modo});t('['+modo+'] sem gordura as linhas nao mudam',soma(g0.rows)===soma(rowsG)&&g0.rows.every((x,i)=>Math.abs(x.va-rowsG[i].va)<0.011&&Math.abs((x.b||0)-rowsG[i].b)<0.011));
+ const ga2=M.gorduraAplicarCore(rowsG,PC,{pct:7.77,desc:{tipo:'rs',valor:333.33}},{modo}),mcEsp=M.mcCore(gl.rows,PC).mcPct;t('['+modo+'] MC% depende so do preco final',Math.abs(ga2.mcPct-mcEsp)<1e-9);
+}
+const gm=M.gorduraLinhasCore(rowsG,PC,{pct:12},{modo:'margem'}),gv=M.gorduraLinhasCore(rowsG,PC,{pct:12},{modo:'valor'});
+t('as duas distribuicoes chegam a mesma MC% total',Math.abs(M.mcCore(gm.rows,PC).mcPct-M.mcCore(gv.rows,PC).mcPct)<0.01);
+const dRg=M.marginCore(rowsG,PC).dR,mcL=(rs)=>rs.map(x=>((x.va||0)+(x.b||0)+(x.c||0))*(1-dRg)-((x.cm||0)+(x.ci||0)+(x.cg||0)));
+const m0L=mcL(rowsG),m1L=mcL(gm.rows),s0=m0L.reduce((a,b)=>a+b,0),s1=m1L.reduce((a,b)=>a+b,0);
+t('modo margem: cada linha mantem a mesma fatia da MC total',m0L.every((x,i)=>Math.abs(x/s0-m1L[i]/s1)<0.002));
+const gdn=M.gorduraLinhasCore(rowsG,PC,{pct:0,desc:{tipo:'pct',valor:5}},{modo:'margem'});t('desconto reduz as linhas pelas margens e nenhuma passa abaixo do custo',soma(gdn.rows)===Math.round(gdn.preco*100)&&mcL(gdn.rows).every(x=>x>-0.01));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

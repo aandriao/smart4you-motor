@@ -245,10 +245,24 @@ function gorduraDefinirCore(pct,d,V0){const p=+pct;if(!(p>=0)||!isFinite(p))retu
  if(d&&!(+d.valor>=0))return{err:'Informe o desconto como número positivo.'};
  const g={pct:Math.round(p*100)/100,desc:d&&+d.valor>0?{tipo:d.tipo==='rs'?'rs':'pct',valor:+d.valor}:null},r=gorduraCore(V0,g);if(r.err)return r;S.gord=g;return Object.assign({gord:g},r)}
 function gorduraLimparCore(){const t=!!S.gord;S.gord=null;return{ok:true,tinha:t}}
-/* Linhas do orcamento reescaladas ao preco final (basal x fator); devolve as linhas e a margem resultante para a regra de liberacao (nao muda a gordura). */
-function gorduraAplicarCore(rows,P,g){const V0=marginCore(rows,Object.assign({},P,{ent:0,par:0})).V,r=gorduraCore(V0,g||S.gord);if(r.err)return r;
- const f=r.fator,rr=(rows||[]).map(x=>Object.assign({},x,{va:(x.va||0)*f,b:(x.b||0)*f,c:(x.c||0)*f})),m=mcCore(rr,P),min=mcMin();
- return Object.assign({},r,{rows:rr,V:m.V,mcPct:m.mcPct,minimo:min,margemOk:m.V<=0||m.mcPct>=min-1e-9})}
+/* Distribui o preco final entre as linhas do orcamento (valores recalculados ate o centavo, somando EXATAMENTE o preco final), para gerar a proposta final e o contrato.
+   modo 'margem' (padrao): a diferenca entre o preco final e o basal e repartida entre as linhas na proporcao da margem de contribuicao de cada uma (cada linha mantem a mesma fatia da MC total;
+   nenhuma linha vai abaixo do custo enquanto a MC total nao zera). modo 'valor': reparte na proporcao do valor de cada linha. Dentro de cada linha, produto/instalacao/programacao mantem a proporcao.
+   A MC% total depende so do preco final: e a mesma nos dois modos. */
+function gorduraLinhasCore(rows,P,g,o){o=o||{};g=g||S.gord;rows=rows||[];const V0=marginCore(rows,Object.assign({},P,{ent:0,par:0})).V,r=gorduraCore(V0,g);if(r.err)return r;
+ const tot=x=>(x.va||0)+(x.b||0)+(x.c||0),pr=rows.map(tot);if(!(V0>0))return Object.assign({},r,{rows:rows.map(x=>Object.assign({},x))});
+ const m0=marginCore(rows,P),dR=m0.dR,mc=rows.map((x,i)=>pr[i]*(1-dR)-((x.cm||0)+(x.ci||0)+(x.cg||0))),pos=mc.map(x=>Math.max(0,x)),S2=pos.reduce((a,b)=>a+b,0);
+ const delta=r.preco-V0,margem=(o.modo||'margem')==='margem'&&S2>0&&delta<=S2/(1-dR)*0+1e9;
+ let w=margem?pos.map(x=>x/S2):pr.map(x=>x/V0),T=pr.map((x,i)=>Math.max(0,x+delta*w[i]));
+ /* centavos: maior resto, somando exatamente o preco final */
+ const alvo=Math.round(r.preco*100),tc=T.map(x=>x*100),fl=tc.map(Math.floor),tt=tc.reduce((a,b)=>a+b,0);let sc=tt>0?alvo/tt:0;
+ const ex=tc.map(x=>x*sc),f2=ex.map(Math.floor);let falta=alvo-f2.reduce((a,b)=>a+b,0);ex.map((x,i)=>({i,r:x-f2[i]})).sort((a,b)=>b.r-a.r||a.i-b.i).slice(0,Math.max(0,falta)).forEach(q=>f2[q.i]++);
+ const rr=rows.map((x,i)=>{const t=f2[i]/100,t0=pr[i],f=t0>0?t/t0:0,va=Math.round((x.va||0)*f*100)/100,b=Math.round((x.b||0)*f*100)/100;
+  return Object.assign({},x,{va,b,c:Math.round((t-va-b)*100)/100})});
+ return Object.assign({},r,{rows:rr,modo:margem?'margem':'valor'})}
+/* Linhas ja no preco final + margem resultante para a regra de liberacao (nao muda a gordura). */
+function gorduraAplicarCore(rows,P,g,o){const r=gorduraLinhasCore(rows,P,g,o);if(r.err)return r;const m=mcCore(r.rows,P),min=mcMin();
+ return Object.assign({},r,{V:m.V,mcPct:m.mcPct,minimo:min,margemOk:m.V<=0||m.mcPct>=min-1e-9})}
 /* Aplica correcoes confirmadas pelo dono (lista [{marca,modelo,cDim,cOn,cRgb,cAlt}]) aos produtos da biblioteca, por marca+modelo. Retorna quantos produtos mudaram. */
 function circuitosAplicarCorrecoesCore(lib,corr){const k=x=>String(x||'').trim().toLowerCase();const m=new Map();(corr||[]).forEach(c=>m.set(k(c.marca)+'|'+k(c.modelo),c));let n=0;
  (lib||[]).forEach(p=>{const c=m.get(k(p.marca)+'|'+k(p.modelo));if(!c)return;p.cDim=+c.cDim||0;p.cOn=+c.cOn||0;p.cRgb=+c.cRgb||0;if(c.cAlt)p.cAlt=c.cAlt;else delete p.cAlt;n++});return n}
