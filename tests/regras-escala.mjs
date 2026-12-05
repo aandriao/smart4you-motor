@@ -437,13 +437,14 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   const L=[mk(0,'Nexans','CAT06','cabo cat6 utp','m','au'),mk(1,'Nexans','CAT05','cabo cat5','m','au'),mk(2,'LG','TV','tv','un','av')];
   const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,sid:S.sid};
   S.lib=L;S.sys=[{id:1,disc:'au',name:'Automação'},{id:2,disc:'ti',name:'Rede cabeada'}];S.sid=2;S.hubs=[];
-  S.items=[{p:L[0],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[1],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[0],link:true,qty:5,disc:'au',sys:1}];
+  S.items=[{p:L[0],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[0],pts:[[0,0],[10,0]],len:1,vert:0,qty:1,disc:'av',sys:null},{p:L[1],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[0],link:true,qty:5,disc:'au',sys:1}];
   const r=mm.cat06AjustarCore();
   assert.equal(r.lib,1); assert.equal(r.itens,2);
   assert.equal(L[0].cat,'ti'); assert.equal(L[1].cat,'au');
   assert.equal(S.items[0].disc,'ti'); assert.equal(S.items[0].sys,2);
-  assert.equal(S.items[1].disc,'au'); assert.equal(S.items[1].sys,1); // CAT05 continua automacao
-  assert.equal(S.items[2].disc,'ti');
+  assert.equal(S.items[1].disc,'av'); // CAT06 em audio e video e valido
+  assert.equal(S.items[2].disc,'au'); assert.equal(S.items[2].sys,1); // CAT05 continua automacao
+  assert.equal(S.items[3].disc,'ti');
   assert.equal(mm.cat06AjustarCore().itens,0); // idempotente
   // cabo CTI -> QA (CAT06) sai em TI
   S.cfg={qaSys:'1',cab6:'0',qaTop:'mesh',lkMode:'man'};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.pavs={};S.wps=[];
@@ -452,6 +453,32 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   assert.ok(cq.length>=1,JSON.stringify(cl.warn)); cq.forEach(l=>{assert.equal(l.src.disc,'ti');assert.deepEqual(l.cats,['ti'])});
   Object.assign(S,sv);
   console.log('ok cat06 ti');
+}
+
+
+// trocar marca/modelo de cabo no croqui (mesma disciplina)
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat,prod)=>({i,marca,modelo,desc,un,prod,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Nexans','CAT06','cat6 utp','m','ti',3),mk(1,'Furukawa','CAT06 LSZH','cat6 utp lszh','m','ti',5),mk(2,'Nexans','CAT05','cat5','m','au',2),mk(3,'X','Cabo som 2x1,5','cabo som','m','av',4),mk(4,'LG','TV','tv','un','av',9)];
+  const sv={lib:S.lib,items:S.items,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,hubs:S.hubs,wps:S.wps,pavs:S.pavs};
+  S.lib=L;S.cfg={};S.sys=[];S.hubs=[];S.wps=[];S.pavs={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.items=[{uid:'c1',p:L[0],pts:[[0,0],[100,0]],pl:0,len:2,vert:1,qty:3,disc:'ti'},{uid:'c2',p:L[0],pts:[[0,0],[50,0]],pl:0,len:1,vert:1,qty:2,disc:'ti'},{uid:'c3',p:L[2],pts:[[0,0],[50,0]],pl:0,len:1,vert:1,qty:2,disc:'au'}];
+  const alt=mm.cabosAlternativasCore('c1');
+  assert.deepEqual(alt.opcoes.map(o=>o.i),[2,0,1]); // TI: CAT05, CAT06 e CAT06 LSZH, do mais barato ao mais caro
+  S.items.push({uid:'c4',p:L[0],pts:[[0,0],[50,0]],pl:0,len:1,vert:1,qty:2,disc:'av'});
+  assert.deepEqual(mm.cabosAlternativasCore('c4').opcoes.map(o=>o.i),[2,0,3,1]); // AV: CAT06, CAT05 e cabos de AV
+  assert.deepEqual(mm.cabosAlternativasCore('c3').opcoes.map(o=>o.i),[2]); // automacao: só CAT05 (CAT06 não)
+  S.items.pop();
+  let r=mm.caboTrocarCore({uids:['c1']},1); assert.equal(r.trocados,1); assert.equal(S.items[0].p,L[1]); assert.equal(S.items[1].p,L[0]);
+  assert.equal(S.items[0].qty,Math.ceil((2+1)*1)); // quantidade recalculada
+  r=mm.caboTrocarCore({uids:['c3']},1); assert.ok(r.err&&/Disciplina/.test(r.err)); assert.equal(S.items[2].p,L[2]); // CAT06 nunca em automação
+  r=mm.caboTrocarCore({uids:['c2']},2); assert.equal(r.trocados,1); assert.equal(S.items[1].p,L[2]); // CAT05 pode ir em TI/câmeras
+  S.items[1].p=L[0];
+  r=mm.caboTrocarCore({uids:['c1']},4); assert.ok(r.err&&/cabo/i.test(r.err));
+  r=mm.caboTrocarCore({pi:0,disc:'ti'},1); assert.equal(r.trocados,1); assert.equal(S.items[1].p,L[1]); // todos do mesmo modelo
+  Object.assign(S,sv);
+  console.log('ok trocar cabo');
 }
 
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
