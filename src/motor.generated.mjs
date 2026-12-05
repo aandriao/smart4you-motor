@@ -568,6 +568,30 @@ function espSalvarNaLista(lista,d){const r=espNormalizarCore(d);if(r.err)return 
  L.forEach(x=>{if(x.id===r.esp.id)return;const tem=r.esp.socios.includes(x.id),tinha=(x.socios||[]).includes(r.esp.id);if(tem&&!tinha)x.socios=[...(x.socios||[]),r.esp.id];if(!tem&&tinha)x.socios=x.socios.filter(y=>y!==r.esp.id)});
  return{ok:true,lista:L,esp:r.esp}}
 function espExcluirDaLista(lista,id){return(lista||[]).filter(x=>x.id!==id).map(x=>Object.assign({},x,{socios:(x.socios||[]).filter(y=>y!==id)}))}
+/* Cadastro de CLIENTES (compraram na Smart4You ou orcaram e nao compraram, para acoes futuras). Funcoes puras; a lista fica fora do projeto.
+   Campos: tipo 'pf'|'pj', nome (ou razao social), doc (CPF/CNPJ, opcional mas validado), tels[], email, endereco, obras[{nome,endereco}], especId, origem, nasc (pf), obs, consentimento{marketing:boolean,quando}. */
+const docDig=x=>String(x||'').replace(/\D/g,'');
+function cpfOk(d){d=docDig(d);if(d.length!==11||/^(\d)\1+$/.test(d))return false;for(let t=9;t<11;t++){let s=0;for(let i=0;i<t;i++)s+=+d[i]*(t+1-i);if((s*10%11)%10!==+d[t])return false}return true}
+function cnpjOk(d){d=docDig(d);if(d.length!==14||/^(\d)\1+$/.test(d))return false;const f=n=>{let s=0,p=n-7;for(let i=0;i<n;i++){s+=+d[i]*p--;if(p<2)p=9}const r=s%11;return r<2?0:11-r};return f(12)===+d[12]&&f(13)===+d[13]}
+function cliNormalizarCore(d){d=d||{};const nome=String(d.nome||'').trim();if(!nome)return{err:'Informe o nome (ou razão social) do cliente.'};
+ const tipo=d.tipo==='pj'?'pj':'pf',dd=docDig(d.doc);if(dd&&!(tipo==='pf'?cpfOk(dd):cnpjOk(dd)))return{err:(tipo==='pf'?'CPF':'CNPJ')+' inválido.'};
+ const email=String(d.email||'').trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return{err:'E-mail inválido.'};
+ const tels=[...new Set((Array.isArray(d.tels)?d.tels:[d.tel]).map(x=>String(x||'').trim()).filter(Boolean))];
+ const nasc=String(d.nasc||'').trim();if(nasc&&!(/^\d{4}-\d{2}-\d{2}$/.test(nasc)&&!isNaN(new Date(nasc+'T00:00:00Z'))))return{err:'Data de nascimento inválida (use AAAA-MM-DD).'};
+ const obras=(d.obras||[]).map(o=>({nome:String(o&&o.nome||'').trim(),endereco:String(o&&o.endereco||'').trim()})).filter(o=>o.nome||o.endereco);
+ const c=d.consentimento||{};
+ return{ok:true,cli:{id:d.id||('cli-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),tipo,nome,doc:dd,tels,email,endereco:String(d.endereco||'').trim(),obras,especId:d.especId||'',origem:String(d.origem||'').trim(),nasc,obs:String(d.obs||'').trim(),consentimento:{marketing:!!c.marketing,quando:c.marketing?(c.quando||new Date().toISOString()):''}}}}
+function cliSalvarNaLista(lista,d){const r=cliNormalizarCore(d);if(r.err)return r;const L=(lista||[]).map(x=>Object.assign({},x)),i=L.findIndex(x=>x.id===r.cli.id);
+ if(r.cli.doc&&L.some(x=>x.id!==r.cli.id&&x.doc===r.cli.doc))return{err:'Já existe um cliente com esse '+(r.cli.tipo==='pf'?'CPF':'CNPJ')+'.'};
+ if(i>=0)L[i]=r.cli;else L.push(r.cli);return{ok:true,lista:L,cli:r.cli}}
+/* Situacao e resumo do cliente a partir dos orcamentos dele [{id,data(AAAA-MM-DD),valor,situacao}].
+   cliente = ao menos 1 orcamento Aprovado/Vendido; prospect = tem orcamentos e nenhum aprovado (para acoes futuras); novo = sem orcamentos. */
+const SIT_VENDA=/^(aprovad|vendid|fechad|contratad)/i,SIT_PERDA=/^(perdid|recusad|cancelad|declinad)/i;
+function cliResumoCore(orcs){const L=(orcs||[]).filter(o=>o&&o.id!==undefined),cmp=(a,b)=>String(b.data||'').localeCompare(String(a.data||'')),vendas=L.filter(o=>SIT_VENDA.test(String(o.situacao||''))).sort(cmp),todos=L.slice().sort(cmp);
+ const abertos=L.filter(o=>!SIT_VENDA.test(String(o.situacao||''))&&!SIT_PERDA.test(String(o.situacao||'')));
+ return{situacao:vendas.length?'cliente':L.length?'prospect':'novo',nOrcamentos:L.length,nCompras:vendas.length,totalComprado:vendas.reduce((s,o)=>s+(+o.valor||0),0),totalOrcado:L.reduce((s,o)=>s+(+o.valor||0),0),
+  ultimoOrcamento:todos[0]||null,ultimaCompra:vendas[0]||null,emAberto:abertos.length,
+  semRetorno:!vendas.length&&L.length>0&&abertos.length===0}}
 /* percentual de comissao do especificador a usar como P.arq */
 const espPct=()=>S.espec?(+S.espec.com||0):0;
 function espLiberada(o){o=o||{};const e=S.espec,lim=espMax();if(!e)return{tem:false,com:0,limite:lim,acima:false,aprovada:false,pendente:false,ok:true};
@@ -658,4 +682,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

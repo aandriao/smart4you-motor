@@ -181,4 +181,14 @@ let LE=[];const sa=M.espSalvarNaLista(LE,{id:'a',nome:'Ana Souza',email:'ana@a.c
 t('socios ligados nos dois sentidos',LE.find(x=>x.id==='a').socios.includes('b')&&LE.find(x=>x.id==='b').socios.includes('a'));
 LE=M.espSalvarNaLista(LE,{id:'b',nome:'Bruno Lima',email:'b@a.com',socios:[]}).lista;t('remover socio desfaz nos dois sentidos',!LE.find(x=>x.id==='a').socios.includes('b'));
 t('duplicado recusado e exclusao limpa vinculos',!!M.espSalvarNaLista(LE,{nome:'ana souza',email:'ANA@a.com'}).err&&!M.espExcluirDaLista(M.espSalvarNaLista(LE,{id:'b',nome:'Bruno Lima',email:'b@a.com',socios:['a']}).lista,'b').some(x=>(x.socios||[]).includes('b')));
+// clientes
+t('CPF/CNPJ validos e invalidos',M.cpfOk('529.982.247-25')&&!M.cpfOk('111.111.111-11')&&!M.cpfOk('529.982.247-24')&&M.cnpjOk('11.222.333/0001-81')&&!M.cnpjOk('11.222.333/0001-80'));
+t('cliente exige nome e valida documento/email',!!M.cliNormalizarCore({nome:''}).err&&!!M.cliNormalizarCore({nome:'A',doc:'123'}).err&&!!M.cliNormalizarCore({nome:'A',email:'x'}).err&&M.cliNormalizarCore({nome:'A'}).ok);
+let LC=M.cliSalvarNaLista([],{id:'c1',nome:'Marcelo Tavares',doc:'52998224725',tels:['11 9','11 9'],obras:[{nome:'Alto da Serra',endereco:'Rua A'},{nome:'',endereco:''}],consentimento:{marketing:true}}).lista;
+t('cliente salvo com telefones unicos, obras validas e consentimento datado',LC[0].tels.length===1&&LC[0].obras.length===1&&LC[0].consentimento.marketing&&!!LC[0].consentimento.quando);
+t('CPF duplicado recusado',!!M.cliSalvarNaLista(LC,{id:'c2',nome:'Outro',doc:'529.982.247-25'}).err&&M.cliSalvarNaLista(LC,{id:'c1',nome:'Marcelo T.',doc:'52998224725'}).ok);
+const rs0=M.cliResumoCore([]),rs1=M.cliResumoCore([{id:1,data:'2026-10-01',valor:1000,situacao:'Enviado'},{id:2,data:'2026-11-01',valor:2000,situacao:'Perdido'}]),rs2=M.cliResumoCore([{id:1,data:'2026-10-01',valor:1000,situacao:'Aprovado'},{id:2,data:'2026-11-01',valor:2000,situacao:'Em elaboração'},{id:3,data:'2026-09-01',valor:500,situacao:'Vendido'}]);
+t('situacao: novo, prospect e cliente',rs0.situacao==='novo'&&rs1.situacao==='prospect'&&rs2.situacao==='cliente');
+t('resumo: ultimo orcamento, ultima compra e totais',rs2.ultimoOrcamento.id===2&&rs2.ultimaCompra.id===1&&rs2.nCompras===2&&rs2.totalComprado===1500&&rs2.totalOrcado===3500&&rs2.emAberto===1);
+t('prospect com orcamento em aberto nao e sem retorno; todos perdidos e',rs1.semRetorno===false&&M.cliResumoCore([{id:1,data:'2026-10-01',valor:10,situacao:'Perdido'}]).semRetorno===true);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
