@@ -482,25 +482,39 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
 }
 
 
-// IPM-36 / NTL ficam no quadro por padrao (a excecao e ficar fora), sem perguntar
+// Modulos de quadro: DRM/SDM/PS5/IPM ficam DENTRO por padrao; NTL e controladoras ficam FORA; a excecao e o contrario, sem perguntar
 {
   const mm = createMotor(S);
   const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
-  const L=[mk(0,'Scenario','IPM-36','interface de pulsadores','un','au'),mk(1,'Scenario','KPUL2','pulsador 2 teclas','un','au')];
-  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,ipNo:S.ipNo,ntlNo:S.ntlNo,pick:S.pick};
-  S.lib=L;S.cfg={};S.sys=[];S.pick={};S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];S.wps=[];S.pavs={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.ipNo={};S.ntlNo={};
-  S.items=[{uid:'p1',p:L[1],pt:[50,50],pav:'Térreo',qty:20,disc:'au'}]; // 40 canais -> 2 modulos
-  const r=mm.moduloQuadroAutoCore();
-  assert.equal(r.alocados.length,1,JSON.stringify(r)); assert.equal(r.alocados[0].qtd,2); assert.equal(r.alocados[0].quadro,'QA-1');
-  const m=S.items.find(i=>i.p===L[0]); assert.equal(m.qty,2); assert.equal(m.hub,1);
-  assert.equal(mm.moduloQuadroAutoCore().alocados.length,0); // idempotente
-  S.items=[{uid:'p1',p:L[1],pt:[50,50],pav:'Térreo',qty:20,disc:'au'}]; // exceção: ficar fora
-  assert.equal(mm.moduloQuadroFicarForaCore('IPM',1).ok,true);
+  const L=[mk(0,'Scenario','IPM-36','interface de pulsadores','un','au'),mk(1,'Scenario','KPUL2','pulsador 2 teclas','un','au'),
+    mk(2,'Scenario Embrace','EB-SDM8-LED','modulo dimmer','un','au'),mk(3,'Scenario Embrace','EB-AC2-PRO','Controladora de Automação Embrace PRO','un','au'),
+    mk(4,'Scenario Embrace','EB-NTL1','netlink','un','au'),mk(5,'Scenario Embrace','EB-PS5','fonte','un','au'),mk(6,'LG','TV','tv','un','av'),mk(7,'Nexans','CAT05','cabo cat5','m','au')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,ipNo:S.ipNo,ntlNo:S.ntlNo,pick:S.pick,mqPref:S.mqPref};
+  S.lib=L;S.cfg={};S.sys=[];S.pick={};S.mqPref={};S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];S.wps=[];S.pavs={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.ipNo={};S.ntlNo={};
+  assert.deepEqual(mm.moduloClasseCore(L[2]),{classe:'dim',padrao:'dentro'}); assert.equal(mm.moduloClasseCore(L[5]).padrao,'dentro');
+  assert.equal(mm.moduloClasseCore(L[3]).padrao,'fora'); assert.equal(mm.moduloClasseCore(L[4]).padrao,'fora'); assert.equal(mm.moduloClasseCore(L[6]),null);
+  // itens colocados no croqui
+  S.items=[{uid:'s',p:L[2],pt:[50,50],pav:'Térreo',qty:1,disc:'au'},{uid:'c',p:L[3],pt:[60,60],pav:'Térreo',qty:1,disc:'au'},{uid:'n',p:L[4],pt:[70,70],pav:'Térreo',qty:1,disc:'au'}];
+  let r=mm.moduloQuadroAutoCore(); assert.equal(r.movidos.length,1);
+  assert.equal(S.items.find(i=>i.uid==='s').hub,1); assert.ok(!S.items.find(i=>i.uid==='c').hub); assert.ok(!S.items.find(i=>i.uid==='n').hub);
+  assert.equal(mm.moduloQuadroAutoCore().movidos.length,0); // idempotente
+  // excecoes
+  assert.equal(mm.moduloQuadroDefinirCore('s','fora').ok,true); let it=S.items.find(i=>i.uid==='s'); assert.ok(!it.hub&&it.pt&&it.mq==='fora');
+  assert.equal(mm.moduloQuadroAutoCore().movidos.length,0); // exceção respeitada
+  assert.equal(mm.moduloQuadroDefinirCore('c','dentro').ok,true); assert.equal(S.items.find(i=>i.uid==='c').hub,1);
+  // modulos calculados: IPM dentro, NTL fora (contam do mesmo jeito)
+  S.items=[{uid:'p1',p:L[1],pt:[50,50],pav:'Térreo',qty:20,disc:'au'}];
+  r=mm.moduloQuadroAutoCore(); assert.equal(r.alocados[0].tipo,'IPM'); assert.equal(r.alocados[0].local,'dentro'); assert.equal(S.items.find(i=>i.p===L[0]).hub,1);
   assert.equal(mm.moduloQuadroAutoCore().alocados.length,0);
+  assert.equal(mm.moduloQuadroFicarForaCore('IPM',1).movidos,1); assert.ok(!S.items.find(i=>i.p===L[0]).hub); assert.equal(mm.moduloQuadroAutoCore().alocados.length,0);
+  assert.equal(mm.moduloQuadroFicarForaCore('IPM',1,'dentro').ok,true); assert.equal(S.items.find(i=>i.p===L[0]).hub,1);
+  // NTL calculado: fora por padrao
+  S.items=[{uid:'tv',p:L[6],pt:[250,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av',irc:'ok'}];
+  mm.redeConfigPadraoCore(); r=mm.moduloQuadroAutoCore(); const nt=r.alocados.find(x=>x.tipo==='NTL'); assert.ok(nt,JSON.stringify(r)); assert.equal(nt.local,'fora'); assert.ok(!S.items.find(i=>i.p===L[4]).hub);
+  assert.equal(mm.moduloQuadroAutoCore().alocados.length,0); // ja existe: tem=need
   Object.assign(S,sv);
   console.log('ok modulos no quadro');
 }
-
 
 // Bug 'Cliente Alexa': sem cabo CAT06 escolhido nas configuracoes, o motor usava a biblioteca[0] (um servico) como cabo
 {
