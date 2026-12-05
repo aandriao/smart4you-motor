@@ -41,6 +41,25 @@ function circuitosLuzCore(items,sysList){
   const k=o.itens.find(x=>x.modelo===it.p.modelo);if(k){k.qty+=q;k.dim+=c.dim*q;k.on+=c.on*q}else o.itens.push({modelo:it.p.modelo,qty:q,dim:c.dim*q,on:c.on*q})});
  const ord=x=>x.id?(sysList||[]).findIndex(y=>y.id===x.id):9999;
  return [...out.values()].sort((a,b)=>ord(a)-ord(b))}
+/* GORDURA DE NEGOCIACAO (pura, sem tela). O vendedor define um acrescimo % sobre o valor BASAL da proposta (preco dos itens, sem gordura).
+   O cliente ve so o preco final; a gordura nunca aparece na proposta. Desconto ate o valor da gordura (preco >= basal) e livre para o vendedor;
+   abaixo do basal vale a regra normal de margem (MC minima, aprovacao do admin). S.gord = {pct, desc:{tipo:'pct'|'rs',valor}|null}. cfg.gordMax (opcional) limita o %. */
+function gorduraCore(V0,g,o){o=o||{};g=g||{};const V=Math.max(0,+V0||0),pct=Math.max(0,+g.pct||0),max=+(o.max!=null?o.max:S.cfg&&S.cfg.gordMax);
+ if(max>0&&pct>max+1e-9)return{err:'A gordura máxima permitida é '+max+'%.'};
+ const comG=Math.round(V*(1+pct/100)*100)/100,gRS=Math.round((comG-V)*100)/100;let preco=comG;const d=g.desc;
+ if(d&&+d.valor>0){const dv=d.tipo==='rs'?+d.valor:comG*(+d.valor/100);if(dv>comG+1e-9)return{err:'O desconto não pode ser maior que o valor da proposta.'};preco=Math.round((comG-dv)*100)/100}
+ const descRS=Math.round((comG-preco)*100)/100,livre=preco>=V-0.005,disp=Math.max(0,Math.round((preco-V)*100)/100);
+ return{ok:true,basal:V,pct,gorduraRS:gRS,comGordura:comG,preco,descontoRS:descRS,descontoPct:comG?descRS/comG*100:0,livre,abaixoBasal:!livre,disponivelRS:disp,
+  excedeRS:livre?0:Math.round((V-preco)*100)/100,fator:V?preco/V:1,max:max>0?max:null}}
+/* Define a gordura (e, opcionalmente, o desconto) no projeto. d: {tipo:'pct'|'rs',valor} ou null para tirar o desconto. */
+function gorduraDefinirCore(pct,d,V0){const p=+pct;if(!(p>=0)||!isFinite(p))return{err:'Informe a gordura em % (zero ou mais).'};
+ if(d&&!(+d.valor>=0))return{err:'Informe o desconto como número positivo.'};
+ const g={pct:Math.round(p*100)/100,desc:d&&+d.valor>0?{tipo:d.tipo==='rs'?'rs':'pct',valor:+d.valor}:null},r=gorduraCore(V0,g);if(r.err)return r;S.gord=g;return Object.assign({gord:g},r)}
+function gorduraLimparCore(){const t=!!S.gord;S.gord=null;return{ok:true,tinha:t}}
+/* Linhas do orcamento reescaladas ao preco final (basal x fator); devolve as linhas e a margem resultante para a regra de liberacao (nao muda a gordura). */
+function gorduraAplicarCore(rows,P,g){const V0=marginCore(rows,Object.assign({},P,{ent:0,par:0})).V,r=gorduraCore(V0,g||S.gord);if(r.err)return r;
+ const f=r.fator,rr=(rows||[]).map(x=>Object.assign({},x,{va:(x.va||0)*f,b:(x.b||0)*f,c:(x.c||0)*f})),m=mcCore(rr,P),min=mcMin();
+ return Object.assign({},r,{rows:rr,V:m.V,mcPct:m.mcPct,minimo:min,margemOk:m.V<=0||m.mcPct>=min-1e-9})}
 function circuitosTextoCore(r){
  const a=[];if(r.dim)a.push(r.dim+' dimerizável(is)');if(r.on)a.push(r.on+' on/off');
  return a.join(' · ')+(r.est?' (estimado)':'')}
@@ -773,14 +792,14 @@ function purchCore(L,byF){const A={};
 const rowV=r=>(r.va||0)+(r.b||0)+r.c;
 /* Formato do arquivo de projeto (sem tela) */
 function pjPack(inp,plans){
- return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i})),aprov:S.aprov||null,espec:S.espec||null,aprovEspec:S.aprovEspec||null,pedidoEspec:S.pedidoEspec||null,pedidoAprov:S.pedidoAprov||null}}
+ return{app:'orcamento-croqui',v:2,saved:new Date().toISOString(),inp,plans,pi:S.pi,pavs:S.pavs,proj:S.proj,leg:S.leg,hubs:S.hubs,hid:S.hid,hseq:S.hseq,sys:S.sys,sid:S.sid,pick:S.pick,sup:[...S.sup],ntlNo:S.ntlNo,ambs:S.ambs,wps:S.wps,ipNo:S.ipNo,lib:S.lib,items:S.items.map(i=>Object.assign({},i,{p:i.p.i})),aprov:S.aprov||null,espec:S.espec||null,aprovEspec:S.aprovEspec||null,pedidoEspec:S.pedidoEspec||null,pedidoAprov:S.pedidoAprov||null,gord:S.gord||null}}
 /* Restaura o estado a partir do arquivo de projeto (sem tela); np = plantas já decodificadas */
 function pjRestore(d,np){
  S.plans=np;S.pi=Math.min(Math.max(d.pi||0,0),np.length-1);S.pavs=d.pavs||{};S.proj=Object.assign(PJD(),d.proj||{});S.regA=null;S.regN=null;
  S.lib=d.lib||[];S.oldLib=null;if(d.leg)S.leg=d.leg;S.hubs=d.hubs||[];S.hid=d.hid||0;S.hseq=d.hseq||{QA:0,CAV:0,CTI:0};S.sys=d.sys||[];S.sid=d.sid||0;S.pick=d.pick||{};S.sup=new Set(d.sup||[]);S.ntlNo=d.ntlNo||{};S.ambs=d.ambs||[];S.wps=d.wps||[];S.ipNo=d.ipNo||{};
  S.lib.forEach(p=>{if(p.sym==='keypad')p.sym=symOf(p)});
  S.items=(d.items||[]).map(i=>Object.assign({},i,{p:S.lib[i.p]})).filter(i=>i.p);S.items.forEach(i=>{if(i.sym==='keypad')i.sym=i.p.sym});
- S.aprov=d.aprov||null;S.pedidoAprov=d.pedidoAprov||null;S.espec=d.espec||null;S.aprovEspec=d.aprovEspec||null;S.pedidoEspec=d.pedidoEspec||null;
+ S.aprov=d.aprov||null;S.pedidoAprov=d.pedidoAprov||null;S.espec=d.espec||null;S.aprovEspec=d.aprovEspec||null;S.pedidoEspec=d.pedidoEspec||null;S.gord=d.gord||null;
  S.act=null;S.tmp=[];S.cal=[];S.mode='';S.cat='';S.lastDel=null;S.ptMin=false;S.ptLast=0;}
 /* Atualiza os itens do projeto com a biblioteca nova (S.oldLib = a do projeto; S.lib = a planilha nova); pura, sem tela */
 function pjUpdCore(){
@@ -818,4 +837,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,gorduraCore,gorduraDefinirCore,gorduraLimparCore,gorduraAplicarCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

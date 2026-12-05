@@ -271,4 +271,22 @@ const cll=M.circuitosLuzCore([{p:pDl,qty:2,sys:1},{p:pOl,qty:1,sys:1},{p:pDl,qty
 t('circuitos por sistema: soma por quantidade e separa sistemas',cll.length===2&&cll[0].nome==='Automação térreo'&&cll[0].dim===16&&cll[0].on===8&&cll[1].dim===8&&cll[1].on===0);
 t('circuitos: ignora disciplina que nao e automacao e sistema vazio',M.circuitosLuzCore([{p:pAl,qty:1,sys:1}],syl0).length===0&&M.circuitosLuzCore([],syl0).length===0);
 t('circuitos: texto legivel',M.circuitosTextoCore(cll[0])==='16 dimerizável(is) · 8 on/off');
+// gordura de negociacao
+S.gord=null;delete S.cfg.gordMax;
+const g10=M.gorduraCore(20000,{pct:10});
+t('gordura 10% sobre o basal: preco 22.000, desconto livre 2.000',g10.ok&&g10.comGordura===22000&&g10.preco===22000&&g10.gorduraRS===2000&&g10.livre&&g10.disponivelRS===2000&&g10.excedeRS===0);
+const gd1=M.gorduraCore(20000,{pct:10,desc:{tipo:'rs',valor:1500}});t('desconto em R$ dentro da gordura e livre',gd1.preco===20500&&gd1.livre&&gd1.disponivelRS===500&&gd1.descontoRS===1500);
+const gd2=M.gorduraCore(20000,{pct:10,desc:{tipo:'pct',valor:9.0909090909}});t('desconto em % sobre a proposta ate o basal ainda e livre',Math.abs(gd2.preco-20000)<0.02&&gd2.livre);
+const gd3=M.gorduraCore(20000,{pct:10,desc:{tipo:'rs',valor:3000}});t('desconto alem da gordura sai do livre e informa o excesso',!gd3.livre&&gd3.abaixoBasal&&gd3.preco===19000&&gd3.excedeRS===1000&&gd3.disponivelRS===0);
+t('gordura 0 nao da desconto livre',M.gorduraCore(20000,{pct:0,desc:{tipo:'rs',valor:1}}).livre===false&&M.gorduraCore(20000,{pct:0}).livre===true);
+t('desconto maior que a proposta e recusado',!!M.gorduraCore(20000,{pct:10,desc:{tipo:'rs',valor:23000}}).err);
+S.cfg.gordMax=15;t('limite de gordura do admin (cfg.gordMax) vale',!!M.gorduraCore(20000,{pct:16}).err&&M.gorduraCore(20000,{pct:15}).ok);delete S.cfg.gordMax;
+t('definir grava em S.gord e limpar remove',(M.gorduraDefinirCore(8,{tipo:'pct',valor:2},20000).ok&&S.gord.pct===8&&S.gord.desc.valor===2)&&(M.gorduraLimparCore().tinha&&S.gord===null));
+t('definir recusa % invalido',!!M.gorduraDefinirCore(-1,null,20000).err&&!!M.gorduraDefinirCore('x',null,20000).err&&S.gord===null);
+// margem: gordura eleva a MC%; descontar ate o basal volta exatamente a MC% base; abaixo do basal aplica o minimo
+const mcBase=M.mcCore(rowsC,Object.assign({},PC,{ent:0,par:0})).mcPct;
+const ga=M.gorduraAplicarCore(rowsC,PC,{pct:10});t('com gordura a MC% sobe e o total e o preco com gordura',ga.ok&&ga.mcPct>mcBase&&Math.abs(ga.V-22000)<0.01&&ga.margemOk);
+const gb=M.gorduraAplicarCore(rowsC,PC,{pct:10,desc:{tipo:'rs',valor:2000}});t('descontar toda a gordura devolve exatamente a MC% base',Math.abs(gb.mcPct-mcBase)<1e-6&&Math.abs(gb.V-20000)<0.01);
+const gc=M.gorduraAplicarCore(rowsC,PC,{pct:5,desc:{tipo:'pct',valor:30}});t('desconto grande abaixo do basal derruba a MC% sob o minimo',gc.ok&&gc.abaixoBasal&&!gc.margemOk&&gc.mcPct<gc.minimo);
+const gcd=M.condicoesCore(gb.rows,PC);t('condicoes sobre o preco final mantem a mesma MC%',gcd.ok&&gcd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-gcd.base.mcPct)<1e-6));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
