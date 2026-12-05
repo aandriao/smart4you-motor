@@ -619,6 +619,19 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok automacao IRE por sistema');
 }
 
+// pergunta de automacao cobre todos os aparelhos de A/V
+{
+  const mm = createMotor(S);
+  const sv={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi};
+  S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];
+  const nomes=['Apple TV 4K','Decoder de TV a cabo Claro','Receiver Denon AVR','Multiroom Sonos Amp','Multizona 8 canais','Matriz HDMI 4x4','Player DVD Sony','Blu-ray Panasonic','Projetor Epson','TV 55 LG'];
+  S.items=nomes.map((n,i)=>({uid:'u'+i,p:{i:i,marca:'X',modelo:n,desc:n,un:'un',cat:'av',prod:1,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'},pt:[10+i,10],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}));
+  const fora=nomes.filter((n,i)=>!mm.automacaoPendentesCore().some(x=>x.uid==='u'+i));
+  assert.deepEqual(fora,[],'sem pergunta: '+fora.join(', '));
+  Object.assign(S,sv);
+  console.log('ok pergunta automacao todos aparelhos');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {

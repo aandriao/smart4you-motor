@@ -1276,7 +1276,7 @@ function redeSugerirAutoCore(o){o=o||{};const cfg=redeConfigPadraoCore(),aceitos
   it.ptc='ok';if(cdef)it.ptp=cdef.i;
   aceitos.push({uid:uidOf(it),nome,qtd:q,central:hubName(r.c),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorPonto:r.per,metrosTotal:r.per*q,ponto:cdef?cdef.modelo:null})});
  return{ok:true,config:cfg,aceitos,pendentes,avisos}}
-const automacaoPerguntarEl=it=>!!it&&!!it.p&&!isCab(it)&&isIRD(it.p)&&/\btv\b|televis|decoder|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|apple ?tv|\bsplit\b|ar condicionado/.test(txt(it.p))&&!!irPos(it);
+const automacaoPerguntarEl=it=>!!it&&!!it.p&&!isCab(it)&&isIRD(it.p)&&/\btv\b|televis|decoder|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|apple ?tv|\bsplit\b|ar condicionado|matriz|\bdvd\b|blu-?ray|video ?game|vídeo ?game|projetor|multi-?room/.test(txt(it.p))&&!!irPos(it);
 function automacaoPendentesCore(){return S.items.filter(it=>automacaoPerguntarEl(it)&&it.irc===undefined).map(it=>({uid:uidOf(it),nome:(it.p.marca?it.p.marca+' ':'')+it.p.modelo,ambiente:it.amb||it.pav||'',qtd:it.qty||1}))}
 function automacaoPlanoNtlCore(){return Object.values(irPlan()).map(x=>({central:hubName(x.qa),pavimento:x.qa.pav,qaId:x.qa.id,aparelhos:x.D,tvs:x.kT,necessarios:x.need,existentes:x.have,adicionar:x.add,maxIguais:8,maxTotal:16,texto:hubName(x.qa)+': '+x.D+' aparelho(s) → '+x.need+' NTL (máx. 8 iguais e 16 no total por NTL); '+(x.add>0?'faltam '+x.add:'atendido')}))}
 const nz2=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
