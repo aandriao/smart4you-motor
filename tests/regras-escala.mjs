@@ -519,4 +519,23 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok cab6 padrao');
 }
 
+
+// programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
+{
+  const mm = createMotor(S);
+  const tv={i:0,marca:'LG',modelo:'TV 55',desc:'tv',un:'un',sis:'Áudio e Vídeo',prod:3000,inst:100,prog:200,cp:2000,ci:50,cg:80,fo:'F',es:'',cat:'av',sym:'gen'};
+  const sv={sys:S.sys,sid:S.sid,progSys:S.progSys,rows:S.rows};
+  S.sys=[{id:1,disc:'au',name:'Controle de Áudio e Vídeo'},{id:2,disc:'av',name:'Sala'}];S.sid=2;S.progSys=undefined;
+  const AL=[{p:tv,qty:2,disc:'av',sys:2,amb:'Sala'}];
+  let rows=mm.budgetCore(AL).rows; let pg=rows.find(r=>r.pg&&!r.ig); assert.equal(pg.sys,'prog'); // antes de escolher: grupo fixo
+  assert.deepEqual(mm.programacaoSistemaPendenteCore(rows),[{disc:'av',valor:400}]);
+  assert.ok(mm.programacaoSistemaDefinirCore('av',2).err); // sistema de AV nao serve: programacao e em Automacao
+  assert.equal(mm.programacaoSistemaDefinirCore('av',1).ok,true);
+  rows=mm.budgetCore(AL).rows; pg=rows.find(r=>r.pg&&!r.ig); assert.equal(pg.sys,1); assert.equal(pg.d,'au'); assert.equal(pg.c,400);
+  assert.deepEqual(mm.programacaoSistemaPendenteCore(rows),[]);
+  mm.sistemaRemoverCore(1); rows=mm.budgetCore(AL).rows; assert.equal(rows.find(r=>r.pg&&!r.ig).sys,'prog'); // removido: volta ao grupo fixo
+  Object.assign(S,sv);
+  console.log('ok programacao AV em sistema');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
