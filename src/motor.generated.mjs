@@ -53,10 +53,17 @@ const SYMR=[['sup',/suporte|pedestal|backbox|flap|bracket/],['cam',/c[âa]mera|c
 const keyN=p=>{const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase(),m=/(\d{1,2})\s*(?:teclas|botões|botoes|bot[ãa]o|acionamentos)/.exec(t)||/kpuls?\s*-?\s*(\d{1,2})/.exec(t)||/(?:keypad|pulsador)[^\d]{0,14}(\d{1,2})\b/.exec(t);return m?+m[1]:0};
 const symOf=p=>{const t=(p.modelo+' '+p.desc).toLowerCase();for(const[k,r]of SYMR)if(r.test(t)){if(k==='keypad'){const n=keyN(p);return /pul[sz]?ador|kpul/.test(t)?(n>=1&&n<=6?'pul'+n:'pul'):(n>=2&&n<=12?'kp'+n:'keypad')}return k==='sup'?'gen':k}return'gen'};
 function sym(g,t,x,y,k,c,sc){
+ /* Estilo moderno (padrao): peca arredondada na cor da disciplina com o desenho em branco; "classico" (S.leg.estilo) mantem o contorno antigo */
+ const M=!(S.leg&&S.leg.estilo==='classico'),gc=M?'#fff':c;
  g.save();g.translate(x,y);const u=(sc||1.1)*k;g.scale(u,u);g.lineJoin='round';g.lineCap='round';
- g.beginPath();if(g.roundRect)g.roundRect(-12,-12,24,24,5);else g.rect(-12,-12,24,24);g.fillStyle='#fff';g.fill();g.strokeStyle=c;g.lineWidth=2;g.stroke();
- g.lineWidth=1.5;g.strokeStyle=c;g.fillStyle=c;
- const R=(a,b,w,h)=>g.strokeRect(a,b,w,h),C=(a,b,r,f)=>{g.beginPath();g.arc(a,b,r,0,7);f?g.fill():g.stroke()},Ln=(a,b,e,d)=>{g.beginPath();g.moveTo(a,b);g.lineTo(e,d);g.stroke()};
+ if(M){g.save();g.shadowColor='rgba(15,23,42,.28)';g.shadowBlur=3;g.shadowOffsetY=1;g.beginPath();if(g.roundRect)g.roundRect(-12.5,-12.5,25,25,8);else g.rect(-12.5,-12.5,25,25);g.fillStyle=c;g.fill();g.restore();
+  g.beginPath();if(g.roundRect)g.roundRect(-12.5,-12.5,25,25,8);else g.rect(-12.5,-12.5,25,25);g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.4;g.stroke()}
+ else{g.beginPath();if(g.roundRect)g.roundRect(-12,-12,24,24,5);else g.rect(-12,-12,24,24);g.fillStyle='#fff';g.fill();g.strokeStyle=c;g.lineWidth=2;g.stroke()}
+ g.lineWidth=M?1.8:1.5;g.strokeStyle=gc;g.fillStyle=gc;
+ const RR=(a,b,w,h,r)=>{g.beginPath();if(g.roundRect)g.roundRect(a,b,w,h,r);else g.rect(a,b,w,h)},
+  R=(a,b,w,h)=>{if(M){RR(a,b,w,h,2.2);g.save();g.globalAlpha=.28;g.fill();g.restore();g.stroke()}else g.strokeRect(a,b,w,h)},
+  C=(a,b,r,f)=>{g.beginPath();g.arc(a,b,r,0,7);if(f)g.fill();else{if(M){g.save();g.globalAlpha=.28;g.fill();g.restore()}g.stroke()}},
+  Ln=(a,b,e,d)=>{g.beginPath();g.moveTo(a,b);g.lineTo(e,d);g.stroke()};
  switch(/^pul\d$/.test(t)?'pul':/^kp\d+$/.test(t)?'kpn':t){
   case'pul':{const n=+t.slice(3)||2,h=14/n;R(-5,-9,10,18);for(let i=0;i<n;i++)g.fillRect(-3.2,-7+i*h+.7,6.4,h-1.4);break}
   case'kpn':{const n=+t.slice(2),cl=n<=2?1:2,rw=Math.ceil(n/cl),cw=10/cl,ch=15/rw,r=Math.min(cw/2-.6,ch/2-.5,2.3);R(-6,-9,12,18);for(let i=0;i<n;i++)C(-5+cw*(i%cl)+cw/2,-7.5+ch*Math.floor(i/cl)+ch/2,r,1);break}
@@ -331,10 +338,13 @@ const HOK={
  CAV:p=>(p.cat==='av'||p.cat===''||p.cat==='el')&&/receiver|amplific|multi-?room|mutiroom|apple tv|decoder|stream|matri[zx]|player|blu-?ray|dvd|processador|pr[ée]-?amp|condicionador|\bdac\b|downmixer|extrator|\brack\b|no-?break|distribuidor|splitter|conversor/.test(txt(p)),
  CTI:p=>(p.cat==='ti'&&['switch','nvr','rack','gen'].includes(p.sym)&&!/c[âa]mera|camera/.test(txt(p)))||/switch|roteador|router|\bnvr\b|\bdvr\b|gravador|patch|firewall|servidor|pabx|\bdio\b|voice|no-?break/.test(txt(p))};
 function hubDraw(g,h,k){
- const c=CC[HT[h.type].c],n=S.items.filter(i=>i.hub===h.id).reduce((a,i)=>a+i.qty,0);
+ const c=CC[HT[h.type].c],M=!(S.leg&&S.leg.estilo==='classico');
  g.save();g.translate(h.pt[0],h.pt[1]);const u=.75*k;g.scale(u,u);
- g.beginPath();if(g.roundRect)g.roundRect(-17,-12,34,24,4);else g.rect(-17,-12,34,24);g.fillStyle=c;g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
- g.fillStyle='#fff';g.font='bold 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(hubName(h),0,0);g.restore()}
+ if(M){g.save();g.shadowColor='rgba(15,23,42,.3)';g.shadowBlur=4;g.shadowOffsetY=1.5;g.beginPath();if(g.roundRect)g.roundRect(-19,-13,38,26,9);else g.rect(-19,-13,38,26);g.fillStyle=c;g.fill();g.restore();
+  g.beginPath();if(g.roundRect)g.roundRect(-19,-13,38,26,9);else g.rect(-19,-13,38,26);g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=1.6;g.stroke();
+  g.beginPath();if(g.roundRect)g.roundRect(-16,-10.5,32,8,4);else g.rect(-16,-10.5,32,8);g.fillStyle='rgba(255,255,255,.16)';g.fill()}
+ else{g.beginPath();if(g.roundRect)g.roundRect(-17,-12,34,24,4);else g.rect(-17,-12,34,24);g.fillStyle=c;g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke()}
+ g.fillStyle='#fff';g.font='bold 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(hubName(h),0,M?.5:0);g.restore()}
 const NET_INC=/receiver|multi-?room|mutiroom|multi-?zona|multizona|apple tv|stream|dvd|blu-?ray|video ?game|videogame|playstation|xbox|c[âa]mera|camera|\btv\b|televis/,
  NET_EXC=/suporte|pedestal|backbox|flap|lift|bracket|cabo|conversor|controle|antena|decoder|extensor|moldura|tela de|keypad|placa de parede|gravador|injetor|\bnvr\b|\bdvr\b|amplificador para tv/;
 const isNet=p=>!isM(p)&&!isCam(p)&&NET_INC.test(txt(p))&&!NET_EXC.test(txt(p));
@@ -544,4 +554,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
