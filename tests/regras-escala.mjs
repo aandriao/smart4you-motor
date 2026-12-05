@@ -137,4 +137,10 @@ t('prumada em planta nao ativa recusada com mensagem',/Abra a planta/.test(M.pav
 S.pi=1;M.pavShaftCore('Térreo',[10,10]);M.pavLvlCore('Superior','2');const rsp=M.pavResumo();
 t('resumo: nivel, planta e prumada faltando',rsp.find(x=>x.n==='Térreo').planta==='B'&&rsp.find(x=>x.n==='Superior').lvl===2&&rsp.find(x=>x.n==='Superior').faltaPrumada&&!rsp.find(x=>x.n==='Térreo').faltaPrumada);
 S.items=[{uid:'zz',p:elP,pt:[0,0],pav:'Superior',amb:'X'}];t('excluir pavimento em uso recusado',!!M.pavDelCore('Superior').err);S.items=[];t('excluir pavimento livre',M.pavDelCore('Superior').ok&&!S.pavs['Superior']);
+// 4 pavimentos no mesmo arquivo: grade sugerida 2x2 sobre a imagem
+S.items=[];S.hubs=[];S.wps=[];S.pavs={};S.plans=[{label:'A',img:null,pxm:50}];S.pi=0;
+const gr=M.pavGradeCore(['Subsolo','Térreo','1º pav','Cobertura'],2000,1000,2,-1);
+t('grade 2x2 cria 4 pavimentos com areas e niveis',gr.ok&&Object.keys(S.pavs).length===4&&S.pavs['Subsolo'].reg.join()==='0,0,1000,500'&&S.pavs['Cobertura'].reg.join()==='1000,500,2000,1000'&&S.pavs['Térreo'].lvl===0&&S.pavs['Cobertura'].lvl===2);
+t('pavAt reconhece o pavimento pela area',M.pavAt([1500,700])==='Cobertura'&&M.pavAt([100,100])==='Subsolo');
+t('grade recusa nomes repetidos e vazio',!!M.pavGradeCore(['A','a'],100,100).err&&!!M.pavGradeCore([],100,100).err);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

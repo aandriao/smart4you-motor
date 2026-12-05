@@ -279,6 +279,15 @@ function pavAreaCore(n,a,b){const k=pavKey(n);if(!k)return{err:'Pavimento não e
  const x0=Math.min(a[0],b[0]),y0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]);if(x1-x0<20||y1-y0<20)return{err:'Área muito pequena: marque dois cantos opostos mais afastados.'};S.pavs[k].reg=[x0,y0,x1,y1];return{ok:true,pav:k}}
 function pavShaftCore(n,pt){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};const r=S.pavs[k];if(r.pl!==S.pi)return{err:'Abra a planta “'+S.plans[r.pl].label+'” para marcar a prumada deste pavimento.'};
  if(r.reg){const[x0,y0,x1,y1]=r.reg;if(pt[0]<x0||pt[0]>x1||pt[1]<y0||pt[1]>y1)return{err:'A prumada deve ficar dentro da área marcada do pavimento “'+k+'”.'}}r.shaft=[pt[0],pt[1]];syncOwned();return{ok:true,pav:k}}
+/* Varios pavimentos no MESMO arquivo: cria os pavimentos da lista na planta ativa e sugere areas em grade (cols colunas, linhas calculadas) sobre a imagem w x h; o usuario ajusta depois.
+   nomes: ex. ['Subsolo','Térreo','1º pav','Cobertura']; ordem = nivel crescente a partir de lvl0 (padrao 0). Pavimentos que ja existem sao reaproveitados (area redefinida). */
+function pavGradeCore(nomes,w,h,cols,lvl0){nomes=(nomes||[]).map(x=>String(x||'').trim()).filter(Boolean);if(!nomes.length)return{err:'Informe os nomes dos pavimentos.'};if(!(w>0&&h>0))return{err:'Tamanho da planta desconhecido.'};
+ if(new Set(nomes.map(pk)).size!==nomes.length)return{err:'Há nomes de pavimento repetidos.'};
+ const n=nomes.length,c=Math.max(1,Math.min(n,cols||Math.ceil(Math.sqrt(n)))),r=Math.ceil(n/c),cw=w/c,ch=h/r,base=(lvl0===undefined||lvl0===null||isNaN(+lvl0))?0:+lvl0;
+ nomes.forEach((nm,i)=>{let k=pavKey(nm);if(!k){S.pavs[nm]={pl:S.pi,reg:null,shaft:null,lvl:null};k=nm}const q=S.pavs[k];if(q.pl!==S.pi){q.pl=S.pi;q.shaft=null}
+  const ci=i%c,ri=Math.floor(i/c);q.reg=[Math.round(ci*cw),Math.round(ri*ch),Math.round((ci+1)*cw),Math.round((ri+1)*ch)];q.lvl=base+i;
+  if(q.shaft){const[x0,y0,x1,y1]=q.reg;if(q.shaft[0]<x0||q.shaft[0]>x1||q.shaft[1]<y0||q.shaft[1]>y1)q.shaft=null}});
+ return{ok:true,pavs:nomes.map(x=>pavKey(x))}}
 function pavClearCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};S.pavs[k].reg=null;S.pavs[k].shaft=null;return{ok:true,pav:k}}
 function pavDelCore(n){const k=pavKey(n);if(!k)return{err:'Pavimento não encontrado.'};if(pavUsed(k))return{err:'Há itens ou centrais no pavimento “'+k+'”: mova ou apague antes de excluir.'};delete S.pavs[k];return{ok:true}}
 function pavResumo(){const ns=Object.keys(S.pavs),multi=ns.length>1;return ns.map(n=>{const r=S.pavs[n];return{n,pl:r.pl,planta:(S.plans[r.pl]||{}).label||'',lvl:lvlOf(n),lvlManual:r.lvl!==null&&r.lvl!==undefined,reg:r.reg||null,shaft:r.shaft||null,usado:pavUsed(n),faltaPrumada:multi&&!r.shaft,mesmaPlanta:ns.filter(m=>S.pavs[m].pl===r.pl).length>1&&!r.reg}})}
