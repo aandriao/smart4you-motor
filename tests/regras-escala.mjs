@@ -239,5 +239,5 @@ M.espDefinirCore({nome:'Ana Arq',com:5});t('com arquiteto o polo vem de cfg.polo
 const mgP0=M.mcCore(rowsC,Object.assign({},PC,{arq:5,polo:0})).mg,mgP2=M.mcCore(rowsC,Object.assign({},PC,{arq:5,polo:M.poloPct()})).mg;
 t('polo reduz a margem em 2% da venda',Math.abs((mgP0-mgP2)-20000*0.02)<0.5);
 const cpo=M.condicoesCore(rowsC,Object.assign({},PC,{arq:5,polo:2}));t('condicoes mantem a mesma MC% com polo',cpo.ok&&cpo.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cpo.base.mcPct)<1e-6));
-M.espDefinirCore({});delete S.cfg.poloPct;
+delete S.cfg.poloPct;t('polo padrao e 1% com arquiteto e 0 sem',M.poloPct()===1);M.espDefinirCore({});t('sem arquiteto polo 0 mesmo com padrao',M.poloPct()===0);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

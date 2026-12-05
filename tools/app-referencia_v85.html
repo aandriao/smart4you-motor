@@ -1310,9 +1310,9 @@ function numeroOrcamentoCore(cliente,data,existentes){const sem=x=>String(x||'')
  let d=data instanceof Date?data:new Date(String(data||'').length===10?data+'T12:00:00':data||Date.now());if(isNaN(d))d=new Date();
  const base='CAV-'+String(d.getMonth()+1).padStart(2,'0')+d.getFullYear()+'-'+nm,ex=new Set((existentes||[]).map(x=>String(x).toUpperCase()));
  let n=base,i=1;while(ex.has(n)){i++;n=base+'-'+i}return{ok:true,numero:n,base}}
-/* Polo Alphaville: deducao/comissao paga SEMPRE que houver arquiteto responsavel (S.espec). Percentual sobre a venda em S.cfg.poloPct (so o admin altera); entra no calculo como premissa P.polo.
+/* Polo Alphaville: deducao/comissao paga SEMPRE que houver arquiteto responsavel (S.espec). Percentual sobre a venda: padrao 1% (S.cfg.poloPct, so o admin altera); entra no calculo como premissa P.polo.
    Sem arquiteto no orcamento nao ha polo. */
-const poloPct=()=>S.espec?Math.max(0,+(S.cfg&&S.cfg.poloPct)||0):0;
+const poloPct=()=>{if(!S.espec)return 0;const v=S.cfg&&S.cfg.poloPct;return v===undefined||v===null||v===''?1:Math.max(0,+v||0)};
 /* percentual de comissao do especificador a usar como P.arq */
 const espPct=()=>S.espec?(+S.espec.com||0):0;
 function espLiberada(o){o=o||{};const e=S.espec,lim=espMax();if(!e)return{tem:false,com:0,limite:lim,acima:false,aprovada:false,pendente:false,ok:true};
