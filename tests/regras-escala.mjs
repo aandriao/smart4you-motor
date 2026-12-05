@@ -353,3 +353,18 @@ t('ambiente: mesclar une os dois e mantem a linha ja existente da planilha',ambM
 t('ambiente: so trocar maiusculas/minusculas funciona e nome inexistente/vazio e recusado',M.ambienteRenomearCore('suíte','SUÍTE').ok&&S.proj.rooms[0].n==='SUÍTE'&&!!M.ambienteRenomearCore('Nada','X').err&&!!M.ambienteRenomearCore('SUÍTE','  ').err);
 S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
+
+// itensMoverSistemaCore
+{
+  const mm = createMotor(S);
+  S.sys = [{id:1,disc:'au',name:'Automação térreo'},{id:2,disc:'au',name:'Automação superior'},{id:3,disc:'av',name:'Controle AV'}];S.sid=3;
+  const pr = {i:0,cat:'au',modelo:'X'};
+  S.items = [{uid:'a',p:pr,qty:1,disc:'au',sys:null,amb:'Sala'},{uid:'b',p:pr,qty:2,disc:'au',sys:null,amb:'Quarto'}];
+  let r = mm.itensMoverSistemaCore({disc:'au',sys:null,pi:0,amb:'Sala'},'au',1);
+  assert.equal(r.ok,true);assert.equal(r.movidos,1);assert.equal(S.items[0].sys,1);assert.equal(S.items[1].sys,null);
+  r = mm.itensMoverSistemaCore({disc:'au',sys:null},'au',2);assert.equal(r.movidos,1);assert.equal(S.items[1].sys,2);
+  assert.ok(mm.itensMoverSistemaCore({amb:'Sala'},'au',3).err);
+  assert.ok(mm.itensMoverSistemaCore({},'au',1).err);
+  r = mm.itensMoverSistemaCore({uids:['a']},'au',null);assert.equal(S.items[0].sys,null);
+  console.log('ok itensMoverSistemaCore');
+}

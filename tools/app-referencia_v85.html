@@ -1254,6 +1254,11 @@ function sistemaRenomearCore(id,nome){const x=S.sys.find(y=>y.id===+id);if(!x)re
  if(!n)return{err:'Informe o nome do sistema.'};if(n.length>60)return{err:'O nome do sistema pode ter até 60 caracteres.'};
  if(S.sys.some(y=>y.id!==x.id&&y.disc===x.disc&&y.name.toLowerCase()===n.toLowerCase()))return{err:'Já existe um sistema chamado “'+n+'” em '+CATS[x.disc]+'.'};
  const antes=x.name;x.name=n;return{ok:true,sys:x,antes}}
+function itensMoverSistemaCore(sel,disc,sysId){sel=sel||{};if(!CATS[disc])return{err:'Disciplina inválida.'};
+ const ns=sysId==null||sysId===''?null:+sysId;if(ns!==null){const x=S.sys.find(y=>y.id===ns);if(!x)return{err:'Sistema não encontrado.'};if(x.disc!==disc)return{err:'Esse sistema pertence a outra disciplina.'}}
+ const m=it=>(sel.disc===undefined||catI(it)===sel.disc)&&(sel.sys===undefined||(it.sys||null)===(sel.sys==null?null:+sel.sys))&&(sel.pi===undefined||String(it.p.i)===String(sel.pi))&&(sel.amb===undefined||(it.amb||'')===sel.amb)&&(sel.uids===undefined||sel.uids.includes(uidOf(it)));
+ if(sel.disc===undefined&&sel.sys===undefined&&sel.pi===undefined&&sel.amb===undefined&&sel.uids===undefined)return{err:'Diga quais itens mover.'};
+ const its=S.items.filter(m).filter(i=>!isCab(i)||!(i.own||i.ownHub||i.ownWp||i.orig));let n=0;its.forEach(it=>{if(catI(it)!==disc||(it.sys||null)!==ns){it.disc=disc;it.sys=ns;n++}});syncOwned();return{ok:true,movidos:n}}
 function sistemaRemoverCore(id){const x=S.sys.find(y=>y.id===+id);if(!x)return{err:'Sistema não encontrado.'};const q=S.items.filter(i=>i.sys===x.id).length;
  S.items.forEach(i=>{if(i.sys===x.id)i.sys=null});S.sys=S.sys.filter(y=>y.id!==x.id);for(const k in S.pick)if(S.pick[k]===x.id)S.pick[k]=null;return{ok:true,removido:x,itensSemSistema:q}}
 function sysOf(d){return S.sys.filter(x=>x.disc===d)}
