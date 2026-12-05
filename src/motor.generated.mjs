@@ -644,6 +644,34 @@ function numeroOrcamentoCore(cliente,data,existentes){const sem=x=>String(x||'')
 /* Polo Alphaville: deducao/comissao paga SEMPRE que houver arquiteto responsavel (S.espec). Percentual sobre a venda: padrao 1% (S.cfg.poloPct, so o admin altera); entra no calculo como premissa P.polo.
    Sem arquiteto no orcamento nao ha polo. */
 const poloPct=()=>{if(!S.espec)return 0;const v=S.cfg&&S.cfg.poloPct;return v===undefined||v===null||v===''?1:Math.max(0,+v||0)};
+/* Follow-up do orcamento: data prevista (+ hora e nota) para o vendedor responsavel retomar o contato; vira alarme (e-mail e WhatsApp/push) quando houver servidor.
+   fu = {data:'AAAA-MM-DD', hora:'HH:MM'(opcional), nota, resp (vendedor responsavel), canais:{email,whatsapp,push}, feito:boolean, feitoEm}. Funcoes puras. */
+const FU_ETAPA_DIAS={'Primeiro orçamento':3,'Orçamento ajustado':3,'Negociação':2,'Reunião':0};
+const fuHoje=h=>{const d=h instanceof Date?h:new Date(h||Date.now());const z=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+function followUpDefinirCore(d,agora){d=d||{};const hoje=fuHoje(agora);if(!d.data&&!d.nota&&!d.hora)return{ok:true,fu:null,limpo:true};
+ const data=String(d.data||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(data)||isNaN(new Date(data+'T12:00:00Z'))||new Date(data+'T12:00:00Z').toISOString().slice(0,10)!==data)return{err:'Data de follow-up inválida (use AAAA-MM-DD).'};
+ if(data<hoje&&!d.permitirPassado)return{err:'A data do follow-up não pode estar no passado.'};
+ const hora=String(d.hora||'').trim();if(hora&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))return{err:'Hora inválida (use HH:MM).'};
+ const c=d.canais||{};return{ok:true,fu:{data,hora,nota:String(d.nota||'').trim(),resp:String(d.resp||'').trim(),canais:{email:c.email!==false,whatsapp:c.whatsapp!==false,push:c.push!==false},feito:false,feitoEm:''}}}
+/* situacao do follow-up em relacao a "agora": atrasado | hoje | proximo (<=3 dias) | futuro | feito | sem */
+function followUpStatusCore(fu,agora){if(!fu||!fu.data)return{status:'sem',dias:null};if(fu.feito)return{status:'feito',dias:null};
+ const hoje=fuHoje(agora),dias=Math.round((new Date(fu.data+'T12:00:00Z')-new Date(hoje+'T12:00:00Z'))/864e5);
+ return{status:dias<0?'atrasado':dias===0?'hoje':dias<=3?'proximo':'futuro',dias}}
+/* sugestao de data conforme a etapa: Primeiro orcamento/Ajustado +3 dias, Negociacao +2, Fechamento = 1 dia antes da assinatura (ou null) */
+function followUpSugeridoCore(etapa,agora,dataAssinatura){const e=etapaInfoCore(etapa).etapa,add=(h,n)=>{const d=new Date(h+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)},hoje=fuHoje(agora);
+ if(e==='Fechamento'&&dataAssinatura){const x=add(dataAssinatura,-1);return x>=hoje?x:hoje}
+ return FU_ETAPA_DIAS[e]!==undefined?add(hoje,FU_ETAPA_DIAS[e]):null}
+/* texto do lembrete (e-mail/WhatsApp) para o vendedor responsavel; sem valores nem margens */
+function followUpTextoCore(fu,o){o=o||{};if(!fu||!fu.data)return{err:'Sem follow-up marcado.'};const [y,m,d]=fu.data.split('-'),q=d+'/'+m+'/'+y+(fu.hora?' às '+fu.hora:'');
+ return{assunto:'Follow-up '+q+' — '+(o.cliente||'cliente')+(o.numero?' ('+o.numero+')':''),
+  texto:'Lembrete de follow-up'+(fu.resp?' para '+fu.resp:'')+'\n\nCliente: '+(o.cliente||'—')+(o.obra?'\nObra: '+o.obra:'')+(o.numero?'\nOrçamento: '+o.numero:'')+(o.etapa?'\nEtapa: '+o.etapa:'')+'\nData: '+q+(fu.nota?'\nObservação: '+fu.nota:'')}}
+/* arquivo de calendario (.ics) do follow-up: abre no Calendario do Mac/iPhone/Google com alarme 1 dia antes e na hora */
+function followUpIcsCore(fu,o){o=o||{};if(!fu||!fu.data)return{err:'Sem follow-up marcado.'};const t=followUpTextoCore(fu,o),dt=fu.data.replace(/-/g,''),esc=x=>String(x).replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,'\\$&');
+ const hh=fu.hora?fu.hora.replace(':','')+'00':null,uid=(o.numero||'orc')+'-fu-'+dt+'@smart4you';
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Smart4You//Orcamentos//PT','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),
+  hh?'DTSTART:'+dt+'T'+hh:'DTSTART;VALUE=DATE:'+dt,hh?'DURATION:PT30M':'DURATION:P1D','SUMMARY:'+esc(t.assunto),'DESCRIPTION:'+esc(t.texto),
+  'BEGIN:VALARM','TRIGGER:-PT0M','ACTION:DISPLAY','DESCRIPTION:'+esc(t.assunto),'END:VALARM','BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+esc('Amanhã: '+t.assunto),'END:VALARM','END:VEVENT','END:VCALENDAR'];
+ return{ok:true,nome:(o.numero||'followup')+'-followup.ics',ics:L.join('\r\n')}}
 /* percentual de comissao do especificador a usar como P.arq */
 const espPct=()=>S.espec?(+S.espec.com||0):0;
 function espLiberada(o){o=o||{};const e=S.espec,lim=espMax();if(!e)return{tem:false,com:0,limite:lim,acima:false,aprovada:false,pendente:false,ok:true};
@@ -747,4 +775,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

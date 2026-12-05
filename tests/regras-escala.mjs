@@ -240,4 +240,16 @@ const mgP0=M.mcCore(rowsC,Object.assign({},PC,{arq:5,polo:0})).mg,mgP2=M.mcCore(
 t('polo reduz a margem em 2% da venda',Math.abs((mgP0-mgP2)-20000*0.02)<0.5);
 const cpo=M.condicoesCore(rowsC,Object.assign({},PC,{arq:5,polo:2}));t('condicoes mantem a mesma MC% com polo',cpo.ok&&cpo.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cpo.base.mcPct)<1e-6));
 delete S.cfg.poloPct;t('polo padrao e 1% com arquiteto e 0 sem',M.poloPct()===1);M.espDefinirCore({});t('sem arquiteto polo 0 mesmo com padrao',M.poloPct()===0);
+// follow-up
+const hoje0=new Date('2026-12-05T13:00:00-03:00');
+t('follow-up valida data, hora e passado',!!M.followUpDefinirCore({data:'2026-02-31'},hoje0).err&&!!M.followUpDefinirCore({data:'2026-12-04'},hoje0).err&&!!M.followUpDefinirCore({data:'2026-12-10',hora:'25:00'},hoje0).err&&M.followUpDefinirCore({data:'2026-12-10',hora:'09:30',resp:'Andre'},hoje0).ok&&M.followUpDefinirCore({},hoje0).limpo===true);
+const fu1=M.followUpDefinirCore({data:'2026-12-10',hora:'09:30',nota:'Ligar',resp:'André'},hoje0).fu;
+t('canais padrao ligados e feito falso',fu1.canais.email&&fu1.canais.whatsapp&&fu1.canais.push&&fu1.feito===false);
+const st=(d,fx)=>M.followUpStatusCore(Object.assign({data:d,feito:!!fx},{}),hoje0).status;
+t('status: atrasado, hoje, proximo, futuro, feito, sem',st('2026-12-04')==='atrasado'&&st('2026-12-05')==='hoje'&&st('2026-12-07')==='proximo'&&st('2026-12-20')==='futuro'&&st('2026-12-04',true)==='feito'&&M.followUpStatusCore(null,hoje0).status==='sem');
+t('sugestao por etapa',M.followUpSugeridoCore('Primeiro orçamento',hoje0)==='2026-12-08'&&M.followUpSugeridoCore('Negociação',hoje0)==='2026-12-07'&&M.followUpSugeridoCore('Fechamento',hoje0,'2026-12-20')==='2026-12-19'&&M.followUpSugeridoCore('Pago',hoje0)===null);
+const tx=M.followUpTextoCore(fu1,{cliente:'Marcelo Tavares',numero:'CAV-122026-MARCELOTAVARES',etapa:'Negociação'});
+t('texto do lembrete sem valores',/10\/12\/2026 às 09:30/.test(tx.assunto)&&/Marcelo/.test(tx.texto)&&!/R\$/.test(tx.texto));
+const ics=M.followUpIcsCore(fu1,{cliente:'Marcelo Tavares',numero:'CAV-122026-MARCELOTAVARES'});
+t('ics valido com alarmes',ics.ok&&/BEGIN:VEVENT/.test(ics.ics)&&/DTSTART:20261210T093000/.test(ics.ics)&&(ics.ics.match(/BEGIN:VALARM/g)||[]).length===2&&/\.ics$/.test(ics.nome));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
