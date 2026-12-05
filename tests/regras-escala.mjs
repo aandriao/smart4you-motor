@@ -429,4 +429,29 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok automacao');
 }
 
+
+// CAT06 e sempre TI/cameras (nunca automacao), inclusive em orcamentos/biblioteca que ja o traziam como automacao
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Nexans','CAT06','cabo cat6 utp','m','au'),mk(1,'Nexans','CAT05','cabo cat5','m','au'),mk(2,'LG','TV','tv','un','av')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,sid:S.sid};
+  S.lib=L;S.sys=[{id:1,disc:'au',name:'Automação'},{id:2,disc:'ti',name:'Rede cabeada'}];S.sid=2;S.hubs=[];
+  S.items=[{p:L[0],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[1],pts:[[0,0],[10,0]],len:1,vert:0,qty:3,disc:'au',sys:1},{p:L[0],link:true,qty:5,disc:'au',sys:1}];
+  const r=mm.cat06AjustarCore();
+  assert.equal(r.lib,1); assert.equal(r.itens,2);
+  assert.equal(L[0].cat,'ti'); assert.equal(L[1].cat,'au');
+  assert.equal(S.items[0].disc,'ti'); assert.equal(S.items[0].sys,2);
+  assert.equal(S.items[1].disc,'au'); assert.equal(S.items[1].sys,1); // CAT05 continua automacao
+  assert.equal(S.items[2].disc,'ti');
+  assert.equal(mm.cat06AjustarCore().itens,0); // idempotente
+  // cabo CTI -> QA (CAT06) sai em TI
+  S.cfg={qaSys:'1',cab6:'0',qaTop:'mesh',lkMode:'man'};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.pavs={};S.wps=[];
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'CTI',n:1,pav:'Térreo',pt:[100,0]}];S.items=[];
+  const cl=mm.computeLinks();const cq=cl.L.filter(l=>l.kind==='cq');
+  assert.ok(cq.length>=1,JSON.stringify(cl.warn)); cq.forEach(l=>{assert.equal(l.src.disc,'ti');assert.deepEqual(l.cats,['ti'])});
+  Object.assign(S,sv);
+  console.log('ok cat06 ti');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

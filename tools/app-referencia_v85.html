@@ -644,10 +644,14 @@ function setAmb(list,nm){nm=(nm||'').trim();list.forEach(i=>{i.amb=nm});if(nm&&!
 function findOwner(pt){let best=null,bd=32;
  S.items.forEach(i=>{if(isCab(i)||!i.pt)return;const d=Math.hypot(i.pt[0]-pt[0],i.pt[1]-pt[1]);if(d<bd){bd=d;best=i}});
  S.hubs.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});S.wps.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});return best}
+const cat06P=p=>!!p&&isM(p)&&/cat ?0?6a?\b/i.test((p.modelo||'')+' '+(p.desc||''));
+function cat06Fix(c){if(!c||!c.p||!cat06P(c.p))return false;let m=false;if(catI(c)!=='ti'){c.disc='ti';m=true}const x=c.sys?S.sys.find(y=>y.id===c.sys):null;if(c.sys&&(!x||x.disc!=='ti')){c.sys=ptSys(c.p);m=true}return m}
+function cat06AjustarCore(){let lib=0,itens=0;S.lib.forEach(p=>{if(cat06P(p)&&p.cat!=='ti'){p.cat='ti';lib++}});S.items.forEach(c=>{if(cat06Fix(c))itens++});return{ok:true,lib,itens}}
 function syncOwned(){S.items=S.items.filter(c=>!orph(c));
  S.items.forEach(c=>{if(!isCab(c)||!(c.own||c.ownHub||c.ownWp))return;const o=ownerOf(c);if(c.ownWp){c.amb=o.amb;c.disc=o.disc}else if(c.own){c.amb=o.amb||'';c.disc=catI(o);c.sys=o.sys||null}else c.amb=hubName(o)+' · '+o.pav});
  /* centro de custo e sistema do cabo = os do produto de ORIGEM */
- S.items.forEach(c=>{if(!isCab(c)||!c.orig)return;const o=origOf(c);if(o){c.disc=catI(o);c.sys=o.sys||null}})}
+ S.items.forEach(c=>{if(!isCab(c)||!c.orig)return;const o=origOf(c);if(o){c.disc=catI(o);c.sys=o.sys||null}});
+ S.items.forEach(c=>{if(isCab(c))cat06Fix(c)})}
 function recCab(c){const px=c.pts.reduce((a,q,i)=>i?a+Math.hypot(q[0]-c.pts[i-1][0],q[1]-c.pts[i-1][1]):0,0);const sc=(S.plans[c.pl||0]||S.plans[0]).pxm;if(!sc)return;c.len=px/sc;c.qty=Math.ceil((c.len+c.vert)*(1+(+$('#pd').value||0)/100)+(+$('#sb').value||0))}
 /* Pontos de chegada obrigatorios por classe de origem do cabo: av -> PT AV (previsao futura), ti -> PTCAB, au -> PTAUTOM */
 const PTRE={av:/^pt\s*(rede\s*)?av\s*\d*$/i,ti:/^ptcab\s*\d*$/i,au:/^ptautom\s*\d*$/i},isPtAv=p=>PTRE.av.test((p.modelo||'').trim()),
@@ -1062,7 +1066,7 @@ function computeLinks0(){
  pairs.forEach(([a,b,n,kind,cats,src,own])=>{
   const RW=ptRules(),mn=kind==='kk'?true:man,X=xLen(a.pt,a.pav,b.pt,b.pav,b.wp,mn);if(X.err){wset.add(X.err);return}X.miss.forEach(m=>wset.add(m));const len=X.len,
    vert=(teto?Math.max(pe-(a.h!==undefined?a.h:hubH),0)+Math.max(pe-b.h,0):Math.abs((a.h!==undefined?a.h:hubH)-b.h))+fl*lvlD(a.pav,b.pav)+(b.wp?2*Math.max(pe-RW.wpH,0):0),tot=len+vert+(b.wp?RW.wpS:0),per=Math.ceil(tot*(1+pd)+sb);
-  out.L.push({a,b,n,kind,cats,src,own,via:b.wp,len,vert,tot,per,qty:per*n,p:(kind==='qq'||kind==='kk')&&cab5?cab5:cab,man:mn,sub:kind==='kk'?'kk':undefined})});
+  const pc=(kind==='qq'||kind==='kk')&&cab5?cab5:cab,t6=cat06P(pc);out.L.push({a,b,n,kind,cats:t6?['ti']:cats,src:t6?{disc:'ti',sys:ptSys()}:src,own,via:b.wp,len,vert,tot,per,qty:per*n,p:pc,man:mn,sub:kind==='kk'?'kk':undefined})});
  wset.forEach(w=>out.warn.push(w));return out}
 const PTL='Cabeamento dos pontos de rede',WFL='Cabeamento das antenas Wi-Fi de parede',WTL='Cabeamento das antenas Wi-Fi de teto',CML='Cabeamento das câmeras',CMP='Pontos de rede das câmeras',AVL='Cabeamento dos aparelhos de áudio e vídeo',AVP='Pontos de rede dos aparelhos de áudio e vídeo',
  isAVN=p=>isNet(p)&&/\btv\b|televis|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|stream|apple ?tv/.test(txt(p)),
