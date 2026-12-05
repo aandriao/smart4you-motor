@@ -143,4 +143,17 @@ const gr=M.pavGradeCore(['Subsolo','Térreo','1º pav','Cobertura'],2000,1000,2,
 t('grade 2x2 cria 4 pavimentos com areas e niveis',gr.ok&&Object.keys(S.pavs).length===4&&S.pavs['Subsolo'].reg.join()==='0,0,1000,500'&&S.pavs['Cobertura'].reg.join()==='1000,500,2000,1000'&&S.pavs['Térreo'].lvl===0&&S.pavs['Cobertura'].lvl===2);
 t('pavAt reconhece o pavimento pela area',M.pavAt([1500,700])==='Cobertura'&&M.pavAt([100,100])==='Subsolo');
 t('grade recusa nomes repetidos e vazio',!!M.pavGradeCore(['A','a'],100,100).err&&!!M.pavGradeCore([],100,100).err);
+// condicoes de pagamento: padrao 35% + 6x e alternativas com a MESMA margem
+const rowsC=[{p:{marca:'M',modelo:'X',prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,un:'un'},d:'av',sys:null,amb:'',q:1,va:20000,b:0,c:0,cm:11000,ci:0,cg:0,qi:0,qg:0}];
+const PC={imp:8,car:3.5,sel:12,ent:0,par:0,ven:4,arq:0,keep:'val',altE:0};delete S.cfg.condPadrao;
+const cd=M.condicoesCore(rowsC,PC);
+t('padrao 35% e 6x quando nao configurado',cd.ok&&cd.base.entPct===35&&cd.base.par===6&&cd.cenarios.some(x=>x.padrao&&x.entPct===35&&x.par===6));
+const okMg=cd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mg-cd.base.mg)<0.01)&&Math.abs(cd.avista.mg-cd.base.mg)<0.01;
+t('todas as alternativas mantem exatamente a mesma margem em R$',okMg&&cd.cenarios.filter(x=>x.viavel).length>10);
+const c06=cd.cenarios.find(x=>x.entPct===0&&x.par===12),c35=cd.cenarios.find(x=>x.padrao);
+t('mais parcelas e menos entrada = preco maior ao cliente; a vista = menor',c06.preco>c35.preco&&cd.avista.preco<c35.preco&&Math.abs(c35.preco-cd.base.V)<0.01);
+t('entrada e parcela fecham o preco',cd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.entrada+x.parcela*x.par-x.preco)<0.01));
+S.cfg.condPadrao={ent:50,par:10};const cd2=M.condicoesCore(rowsC,PC);t('padrao configuravel em S.cfg.condPadrao',cd2.base.entPct===50&&cd2.base.par===10&&cd2.cenarios.some(x=>x.padrao&&x.par===10));delete S.cfg.condPadrao;
+const cp=M.condicoesCore(rowsC,Object.assign({},PC,{keep:'pct'}));t('manter % sobre a venda mantem a MC% em todas',cp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cp.base.mcPct)<0.001));
+t('sem itens devolve erro',!!M.condicoesCore([],PC).err);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

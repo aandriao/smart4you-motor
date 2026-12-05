@@ -526,7 +526,21 @@ function marginCore(rows,P){
  const dImp=V*imp,dCar=V*carR,dFin=V*finR,dVen=V*ven,dArq=V*arq,net=V-dImp-dCar-dFin-dVen-dArq,mg=net-CMV-CS;
  const keepPct=P.keep==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(c0(P.altE),100)/100;
  const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
- return{V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
+ return{af0:nn=>afac(im,nn),V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
+/* Condicao de pagamento PADRAO (entrada % e parcelas no cartao; padrao 35% + 6x, em S.cfg.condPadrao) e alternativas que mantem EXATAMENTE a mesma margem da empresa.
+   Base = preco de venda dos itens com a condicao padrao. Cada alternativa (entrada x parcelas, e a vista) devolve o preco ao cliente que preserva a margem (em R$, ou em % se P.keep==='pct'), entrada, parcela e a MC resultante.
+   o.entPct/o.par trocam o padrao so nesta chamada; o.entradas/o.parcelas trocam a grade. */
+function condicoesCore(rows,P,o){o=o||{};P=P||{};const pd=(S.cfg&&S.cfg.condPadrao)||{},c=x=>Math.max(0,+x||0);
+ const ep=Math.min(100,o.entPct!==undefined?c(o.entPct):(pd.ent!==undefined?c(pd.ent):35)),np=Math.max(1,Math.floor(o.par!==undefined?c(o.par):(pd.par>0?pd.par:6)));
+ const m0=marginCore(rows,P);if(!(m0.V>0))return{err:'Posicione itens no croqui para ver as condições de pagamento.'};
+ const m=marginCore(rows,Object.assign({},P,{ent:m0.V*ep/100,par:np})),min=mcMin(),mgBase=m.mg,V=m.V;
+ const E=[...new Set([0,20,35,50,70,ep].concat(o.entradas||[]).map(x=>Math.min(100,c(x))))].filter(x=>x<100).sort((x,y)=>x-y),N=[...new Set([1,3,6,10,12,np].concat(o.parcelas||[]).map(x=>Math.max(1,Math.floor(c(x)))))].sort((x,y)=>x-y);
+ const mk=(e,nn,id,pad)=>{const P1=m.priceFor(e,nn);if(P1===null)return{id,entPct:e*100,par:nn,viavel:false,padrao:pad};
+  const k=m.t0+(nn>0?(1-e)*(m.car+(1-m.af0(nn))):0),mg=P1*(1-k)-m.costs,mc=P1?mg/P1*100:0,ent=nn>0?e*P1:P1;
+  return{id,entPct:e*100,par:nn,viavel:true,padrao:pad,preco:P1,delta:P1-V,deltaPct:V?(P1-V)/V*100:0,entrada:ent,parcela:nn>0?P1*(1-e)/nn:0,mg,mcPct:mc,liberada:mc>=min-1e-9}};
+ const cen=[];E.forEach(e=>N.forEach(nn=>cen.push(mk(e/100,nn,'e'+e+'x'+nn,Math.abs(e-ep)<1e-9&&nn===np))));
+ const av=mk(1,0,'avista',false);
+ return{ok:true,base:{entPct:ep,par:np,V,mg:mgBase,mcPct:V?mgBase/V*100:0,minimo:min},mantem:m.keepPct?'pct':'val',cenarios:cen,avista:av}}
 /* Margem de contribuicao e liberacao da venda (sem tela). Minimo em S.cfg.mcMin (padrao 25%). Abaixo do minimo a venda so e liberada com aprovacao do admin gravada no projeto (S.aprov),
    valida apenas para os mesmos valores (assinatura); qualquer mudanca de preco, custo ou premissa invalida a aprovacao. O selo (assinatura do admin) e gerado e conferido pela tela. */
 const mcMin=()=>{const v=+(S.cfg&&S.cfg.mcMin);return v>0?v:25};
@@ -603,4 +617,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
