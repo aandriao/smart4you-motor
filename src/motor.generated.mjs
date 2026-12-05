@@ -7,11 +7,11 @@ function legPadrao(){return{on:true,out:true,cols:3,x:null,y:null,s:1}}
    Prioridade: campos da biblioteca (p.cDim/p.cOn, se existirem) > leitura do modelo/descricao.
    Retorna {dim,on,est}: circuitos dimerizaveis e on/off POR UNIDADE; est=true quando e estimativa por leitura do texto. */
 function circuitosProdutoCore(p){
- if(!p)return{dim:0,on:0,est:false};
- if(Number.isFinite(+p.cDim)||Number.isFinite(+p.cOn))return{dim:Math.max(0,+p.cDim||0),on:Math.max(0,+p.cOn||0),est:false};
+ if(!p)return{dim:0,on:0,rgb:0,est:false};
+ if(Number.isFinite(+p.cDim)||Number.isFinite(+p.cOn)||Number.isFinite(+p.cRgb))return{dim:Math.max(0,+p.cDim||0),on:Math.max(0,+p.cOn||0),rgb:Math.max(0,+p.cRgb||0),est:!!p.cAlt};
  const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
- if(p.cat&&p.cat!=='au')return{dim:0,on:0,est:false};
- if(/cortina|persiana|ventilador|\bfan\b|motor|\bir\b|rs ?-?232|sensor de movimento|fonte|hub de rede|gateway|controle remoto|condicionador|\bac-rl/.test(t)&&!/dimmer|dimer|dimeriz|on ?\/? ?off/.test(t))return{dim:0,on:0,est:false};
+ if(p.cat&&p.cat!=='au')return{dim:0,on:0,rgb:0,est:false};
+ if(/cortina|persiana|ventilador|\bfan\b|motor|\bir\b|rs ?-?232|sensor de movimento|fonte|hub de rede|gateway|controle remoto|condicionador|\bac-rl/.test(t)&&!/dimmer|dimer|dimeriz|on ?\/? ?off/.test(t))return{dim:0,on:0,rgb:0,est:false};
  const n=(re)=>{const m=t.match(re);return m?+m[1]:0};
  let dim=0,on=0,est=false;
  /* "(1 on/off e 1 dimmer)" ou "2 circuitos (1 on/off e 1 dimmer)" */
@@ -28,17 +28,17 @@ function circuitosProdutoCore(p){
  }
  /* mesmo modulo citado tambem para persianas/motores: a parte de iluminacao e estimada */
  if((dim||on)&&/persiana|cortina|motor/.test(t))est=true;
- return{dim,on,est}}
+ return{dim,on,rgb:0,est}}
 /* items: [{p,qty,sys,disc}] ; sysList: [{id,disc,name}] ; devolve [{id,nome,dim,on,est,itens:[{modelo,qty,dim,on}]}] so para sistemas da disciplina 'au' com circuitos */
 function circuitosLuzCore(items,sysList){
  const out=new Map();
  (items||[]).forEach(it=>{
   if(!it||!it.p)return;const d=it.disc!==undefined?it.disc:it.p.cat;if(d!=='au')return;
-  const c=circuitosProdutoCore(it.p);if(!c.dim&&!c.on)return;
+  const c=circuitosProdutoCore(it.p);if(!c.dim&&!c.on&&!c.rgb)return;
   const sy=(sysList||[]).find(x=>x.id===it.sys&&x.disc==='au'),id=sy?sy.id:0,q=Math.max(1,+it.qty||1);
-  let o=out.get(id);if(!o){o={id,nome:sy?sy.name:'Automação (sem sistema)',dim:0,on:0,est:false,itens:[]};out.set(id,o)}
-  o.dim+=c.dim*q;o.on+=c.on*q;if(c.est)o.est=true;
-  const k=o.itens.find(x=>x.modelo===it.p.modelo);if(k){k.qty+=q;k.dim+=c.dim*q;k.on+=c.on*q}else o.itens.push({modelo:it.p.modelo,qty:q,dim:c.dim*q,on:c.on*q})});
+  let o=out.get(id);if(!o){o={id,nome:sy?sy.name:'Automação (sem sistema)',dim:0,on:0,rgb:0,est:false,itens:[]};out.set(id,o)}
+  o.dim+=c.dim*q;o.on+=c.on*q;o.rgb+=(c.rgb||0)*q;if(c.est)o.est=true;
+  const k=o.itens.find(x=>x.modelo===it.p.modelo);if(k){k.qty+=q;k.dim+=c.dim*q;k.on+=c.on*q;k.rgb+=(c.rgb||0)*q}else o.itens.push({modelo:it.p.modelo,qty:q,dim:c.dim*q,on:c.on*q,rgb:(c.rgb||0)*q})});
  const ord=x=>x.id?(sysList||[]).findIndex(y=>y.id===x.id):9999;
  return [...out.values()].sort((a,b)=>ord(a)-ord(b))}
 /* GORDURA DE NEGOCIACAO (pura, sem tela). O vendedor define um acrescimo % sobre o valor BASAL da proposta (preco dos itens, sem gordura).
@@ -60,8 +60,11 @@ function gorduraLimparCore(){const t=!!S.gord;S.gord=null;return{ok:true,tinha:t
 function gorduraAplicarCore(rows,P,g){const V0=marginCore(rows,Object.assign({},P,{ent:0,par:0})).V,r=gorduraCore(V0,g||S.gord);if(r.err)return r;
  const f=r.fator,rr=(rows||[]).map(x=>Object.assign({},x,{va:(x.va||0)*f,b:(x.b||0)*f,c:(x.c||0)*f})),m=mcCore(rr,P),min=mcMin();
  return Object.assign({},r,{rows:rr,V:m.V,mcPct:m.mcPct,minimo:min,margemOk:m.V<=0||m.mcPct>=min-1e-9})}
+/* Aplica correcoes confirmadas pelo dono (lista [{marca,modelo,cDim,cOn,cRgb,cAlt}]) aos produtos da biblioteca, por marca+modelo. Retorna quantos produtos mudaram. */
+function circuitosAplicarCorrecoesCore(lib,corr){const k=x=>String(x||'').trim().toLowerCase();const m=new Map();(corr||[]).forEach(c=>m.set(k(c.marca)+'|'+k(c.modelo),c));let n=0;
+ (lib||[]).forEach(p=>{const c=m.get(k(p.marca)+'|'+k(p.modelo));if(!c)return;p.cDim=+c.cDim||0;p.cOn=+c.cOn||0;p.cRgb=+c.cRgb||0;if(c.cAlt)p.cAlt=c.cAlt;else delete p.cAlt;n++});return n}
 function circuitosTextoCore(r){
- const a=[];if(r.dim)a.push(r.dim+' dimerizável(is)');if(r.on)a.push(r.on+' on/off');
+ const a=[];if(r.dim)a.push(r.dim+' dimerizável(is)');if(r.on)a.push(r.on+' on/off');if(r.rgb)a.push(r.rgb+' RGB');
  return a.join(' · ')+(r.est?' (estimado)':'')}
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -837,4 +840,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,gorduraCore,gorduraDefinirCore,gorduraLimparCore,gorduraAplicarCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,circuitosAplicarCorrecoesCore,gorduraCore,gorduraDefinirCore,gorduraLimparCore,gorduraAplicarCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

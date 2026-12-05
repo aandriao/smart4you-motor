@@ -1,3 +1,4 @@
+import fs from 'fs';
 // Regras novas (nao existiam no app original): sem escala nao se lanca cabo; recalibrar recalcula os cabos ja lancados
 import {createMotor} from '../src/motor.generated.mjs';
 const lib=[{i:0,marca:'M',modelo:'Cabo UTP',desc:'',un:'m',sis:'TI',prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'I. FINA',cat:'ti',sym:'gen'}];
@@ -289,4 +290,15 @@ const ga=M.gorduraAplicarCore(rowsC,PC,{pct:10});t('com gordura a MC% sobe e o t
 const gb=M.gorduraAplicarCore(rowsC,PC,{pct:10,desc:{tipo:'rs',valor:2000}});t('descontar toda a gordura devolve exatamente a MC% base',Math.abs(gb.mcPct-mcBase)<1e-6&&Math.abs(gb.V-20000)<0.01);
 const gc=M.gorduraAplicarCore(rowsC,PC,{pct:5,desc:{tipo:'pct',valor:30}});t('desconto grande abaixo do basal derruba a MC% sob o minimo',gc.ok&&gc.abaixoBasal&&!gc.margemOk&&gc.mcPct<gc.minimo);
 const gcd=M.condicoesCore(gb.rows,PC);t('condicoes sobre o preco final mantem a mesma MC%',gcd.ok&&gcd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-gcd.base.mcPct)<1e-6));
+// correcoes de circuitos confirmadas pelo dono + RGB
+const crr=JSON.parse(fs.readFileSync(new URL('../src/circuitos-correcoes.json',import.meta.url),'utf8'));
+const libC=[{marca:'Scenario Embrace WiFi',modelo:'EB-PWM3-WIFI',desc:'Modulo de forro para controle de fitas led RGB',cat:'au'},{marca:'Scenario Embrace WiFi',modelo:'EB-RLY2-WIFI',desc:'Modulo wi-fi de forro c/ 2 canais on/off para controle de persianas ou iluminação',cat:'au'},{marca:'Lutron',modelo:'RRD-6ND-XX',desc:'Dimmer sem fio de parede',cat:'au'},{marca:'X',modelo:'Y',desc:'Dimmer 4 canais',cat:'au'}];
+t('aplica correcoes por marca+modelo e ignora os demais',M.circuitosAplicarCorrecoesCore(libC,crr)===3&&libC[3].cDim===undefined);
+const cRg=M.circuitosProdutoCore(libC[0]),cAl=M.circuitosProdutoCore(libC[1]),cDm=M.circuitosProdutoCore(libC[2]);
+t('modulo RGB conta 1 circuito RGB e nenhum dimmer/on-off',cRg.rgb===1&&cRg.dim===0&&cRg.on===0&&!cRg.est);
+t('modulo que serve luz ou persiana fica marcado como estimado',cAl.on===2&&cAl.est===true);
+t('dimmer confirmado deixa de ser estimado',cDm.dim===1&&cDm.est===false);
+const clR=M.circuitosLuzCore([{p:libC[0],qty:2,sys:1},{p:libC[2],qty:3,sys:1}],[{id:1,disc:'au',name:'Automação térreo'}]);
+t('sistema soma RGB e texto inclui RGB',clR.length===1&&clR[0].rgb===2&&clR[0].dim===3&&M.circuitosTextoCore(clR[0])==='3 dimerizável(is) · 2 RGB (estimado)'.replace(' (estimado)',''));
+t('sistema so com RGB aparece',M.circuitosLuzCore([{p:libC[0],qty:1,sys:1}],[{id:1,disc:'au',name:'A'}]).length===1);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

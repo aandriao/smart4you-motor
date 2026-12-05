@@ -1,0 +1,108 @@
+[
+ {
+  "marca": "Lutron",
+  "modelo": "MS-OPS6M2U-DV",
+  "cDim": 0,
+  "cOn": 1,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RR-15APS-1-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RR-3PD-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-10D-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-10ND-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-6CL-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-6NA-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-6ND-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-8ANS-XX",
+  "cDim": 0,
+  "cOn": 1,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-8S-DV-XX",
+  "cDim": 0,
+  "cOn": 1,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-H5BRL-XX",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Lutron",
+  "modelo": "RRD-PRO",
+  "cDim": 1,
+  "cOn": 0,
+  "cRgb": 0
+ },
+ {
+  "marca": "Scenario Embrace",
+  "modelo": "EB-RDM8",
+  "cDim": 0,
+  "cOn": 8,
+  "cRgb": 0
+ },
+ {
+  "marca": "Scenario Embrace WiFi",
+  "modelo": "EB-PWM3-WIFI",
+  "cDim": 0,
+  "cOn": 0,
+  "cRgb": 1
+ },
+ {
+  "marca": "Scenario Embrace WiFi",
+  "modelo": "EB-RLY2-WIFI",
+  "cDim": 0,
+  "cOn": 2,
+  "cRgb": 0,
+  "cAlt": "persiana"
+ }
+]
