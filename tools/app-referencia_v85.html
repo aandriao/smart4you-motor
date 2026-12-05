@@ -84,7 +84,7 @@ tr.g td{background:var(--bg);font-weight:600;text-align:left}tr.s td{font-weight
   <div id="ptSug" class="noprint"></div>
   <div class="wrap"><canvas id="cv" width="900" height="560"></canvas></div>
   <div id="lg" class="mut" style="margin-top:6px"></div>
-  <div class="mut" style="margin-top:6px"><span style="color:#1f5fbf">■</span> Áudio e Vídeo &nbsp;<span style="color:#7c3aed">■</span> Automação &nbsp;<span style="color:#d9480f">■</span> TI / Câmeras &nbsp;<span style="color:#2f855a">■</span> Elétrica</div>
+  <div class="mut" style="margin-top:6px"><span style="color:#1e6b34">■</span> Áudio e Vídeo &nbsp;<span style="color:#d32f2f">■</span> Automação &nbsp;<span style="color:#1f5fbf">■</span> TI / Câmeras &nbsp;<span style="color:#b7791f">■</span> Elétrica</div>
   <div class="mut noprint" style="margin-top:6px">Item por peça: um clique na planta. Item em metros: clique em cada ponto do trajeto e dê duplo clique (ou “Finalizar cabo”). Zoom: botões + e −, ou Ctrl + roda do mouse. Para mover a planta ampliada, use as barras de rolagem ou arraste com o botão do meio. Com um segundo monitor, use “Abrir planta em outra janela”.</div></div>
  <div class="card prodcard noprint"><h2>3. Produto a posicionar e sistema</h2><div class="g2" style="margin-top:6px"><div>
   <div class="row" id="cat" style="margin-bottom:6px"><button data-c="av">Áudio e Vídeo</button><button data-c="au">Automação</button><button data-c="ti">TI / Câmeras</button><button data-c="el">Elétrica</button><button data-c="" class="on">Todos</button></div>
@@ -193,7 +193,7 @@ const $=s=>document.querySelector(s),S={leg:{on:true,x:null,y:null,s:1},hubs:[],
 const brl=n=>(Math.abs(n)<0.005?0:n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const CC={av:'#1f5fbf',au:'#7c3aed',ti:'#d9480f',el:'#2f855a','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
+const CC={av:'#1e6b34',au:'#d32f2f',ti:'#1f5fbf',el:'#b7791f','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
 /* ===== Projeto executivo (cálculo do projeto, como na planilha “Cálculo do Projeto (1o Aqui)”) ===== */
 const PJN=[['ht','Home Theater'],['htp','Home Theater Projetor'],['som','Som Ambiente'],['luz','Automação Iluminação'],['per','Automação Persianas'],['ar','Automação Ar Condicionado'],['tv','Automação TV'],['bom','Bomba Piscina']],
  PJT=[100,150,200,300,400],PJTL=['Até 100 m²','Até 150 m²','Até 200 m²','Até 300 m²','Até 400 m²','Acima de 400 m²'],
