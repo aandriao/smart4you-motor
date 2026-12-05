@@ -512,7 +512,7 @@ function computeLinks0(){
     pairs.push([{pt:cur.pt,pav:cur.pav,h:H},{pt:nx.pt,pav:nx.pav,label:nx.p.modelo,h:H},1,'kk',['au'],{disc:'au',sys:nx.sys||null},nx]);cur=nx}})}
  if(!pairs.length)return out;
  if(!S.plans.some(p=>p.pxm)){out.warn.push('Calibre a escala para medir os cabos entre centrais.');return out}
- const cab=S.lib[+$('#cab6').value],cab5=S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''));
+ const cab=cab6Prod(),cab5=S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''));
  if(!cab){out.warn.push('Carregue a planilha e escolha o cabo CAT06 das interligações.');return out}
  if((qa.length>1||pairs.some(x=>x[3]==='kk'))&&!cab5)out.warn.push('Cabo CAT05 não encontrado na planilha para interligar QAs e keypads.');
  const pe=+$('#pe').value||0,fl=+$('#flH').value||0,teto=$('#via').value==='teto',man=$('#lkMode').value==='man',pd=(+$('#pd').value||0)/100,sb=+$('#sb').value||0;
@@ -528,11 +528,12 @@ const PTL='Cabeamento dos pontos de rede',WFL='Cabeamento das antenas Wi-Fi de p
  isPT=p=>isWF(p)||isWT(p)||isCam(p)||/ptcab|pt ?ti ?\d|ponto de cabeamento estruturado|smart4you ?pt/i.test((p.modelo||'')+' '+(p.desc||'')+' '+(p.marca||'')),
  ptSys=p=>{const l=sysOf('ti'),x=(p&&isCam(p)?l.find(y=>/c[aâ]mera/i.test(y.name)):p&&(isWF(p)||isWT(p))?l.find(y=>/wi-?fi/i.test(y.name)):l.find(y=>/rede cabeada/i.test(y.name)))||l[0];return x?x.id:null};
 function ptRules(){const n=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v};return{pe:n('#ptPe',3),out:n('#ptOut',.3),in:n('#ptIn',1.1),inT:n('#ptInT',2.4),inC:n('#ptInC',2.4),inV:n('#ptInV',.3),outI:n('#ptOutI',1.5),inI:n('#ptInI',1.1),sobV:n('#ptSobV',3),inD:n('#ptInD',1),sob:n('#ptSob',3),pd:n('#ptPd',20),wpH:n('#ptWpH',2.4),wpS:n('#ptWpS',1)}}
+function cab6Prod(){const v=$('#cab6').value;if(v!==''&&v!=null){const p=S.lib[+v];return p&&isM(p)?p:null}return S.lib.find(p=>isM(p)&&cat06P(p))||S.lib.find(p=>isM(p)&&/cat ?0?6\b/i.test((p.modelo||'')+' '+(p.desc||'')))||null}
 function ptCalcAt(pos,pav,inH,op){op=op||{};
  const ct=S.hubs.filter(h=>h.type==='CTI');
  if(!ct.length)return{err:'Sem CTI no projeto: posicione uma CTI para calcular o cabo.'};
  if(!pxOf(pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
- const cab=S.lib[+$('#cab6').value];if(!cab)return{err:'Escolha o cabo CAT06 (carregue a planilha).'};
+ const cab=cab6Prod();if(!cab)return{err:'Escolha o cabo CAT06 (carregue a planilha).'};
  const via=wpFor(op.amb,pav,'ti'),ref=via?via.pt:pos;const c=nearCTI(ct,ref,pav);
  const R=ptRules(),man=op.man!==undefined?op.man:$('#lkMode').value==='man',X=xLen(c.pt,c.pav,pos,pav,via,man);if(X.err)return{err:X.err};
  const len=X.len,fl=+$('#flH').value||0,vert=fl*lvlD(c.pav,pav)+Math.max(R.pe-R.out,0)+Math.max(R.pe-inH,0)+(via?2*Math.max(R.pe-R.wpH,0):0),sob=(op.sob!==undefined?op.sob:2*R.sob)+(via?R.wpS:0),tot=len+vert+sob,per=Math.ceil(tot*(1+R.pd/100));

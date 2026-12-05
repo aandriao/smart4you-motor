@@ -501,4 +501,22 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok modulos no quadro');
 }
 
+
+// Bug 'Cliente Alexa': sem cabo CAT06 escolhido nas configuracoes, o motor usava a biblioteca[0] (um servico) como cabo
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'- Cliente','Alexa','Programação de Alexa cliente','serv','au'),mk(1,'Nexans','CAT06','cabo cat6','m','ti')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps};
+  S.lib=L;S.cfg={qaTop:'mesh'};S.sys=[];S.pavs={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.items=[];
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'CTI',n:1,pav:'Térreo',pt:[500,0]}];
+  let cl=mm.computeLinks();
+  assert.ok(cl.L.length>=1); cl.L.forEach(l=>assert.equal(l.p,L[1])); // nunca o serviço
+  assert.ok(!mm.linkItems().some(i=>i.p===L[0]));
+  S.lib=[L[0]]; // sem nenhum cabo na biblioteca: avisa, não inventa linha
+  cl=mm.computeLinks(); assert.equal(cl.L.length,0); assert.ok(cl.warn.some(w=>/CAT06/.test(w)));
+  Object.assign(S,sv);
+  console.log('ok cab6 padrao');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
