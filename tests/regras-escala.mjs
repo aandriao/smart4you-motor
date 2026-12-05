@@ -398,4 +398,35 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok redeSugerirAutoCore');
 }
 
+
+// automacao: pergunta, PTAUTOM, CAT05 ortogonal do QA, limites por NTL (8 iguais / 16 no total)
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'M','CAT05 UTP','cabo cat5','m','au'),mk(1,'S4Y','PTAUTOM 1','ponto de automacao','un','au'),mk(2,'Scenario','NTL-1','netlink','un','au'),
+    mk(3,'LG','TV 55','televisor smart tv','un','av'),mk(4,'Denon','Receiver X','receiver av','un','av'),mk(5,'Sky','Decoder Y','decoder tv a cabo','un','av'),mk(6,'M','Suporte TV','suporte de tv','un','av')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps};
+  S.lib=L;S.cfg={};S.pavs={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.sys=[{id:1,disc:'au',name:'Automação'}];
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'tv',p:L[3],pt:[250,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av'},{uid:'su',p:L[6],pt:[10,10],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}];
+  assert.deepEqual(mm.automacaoPendentesCore().map(x=>x.uid),['tv']); // suporte não pergunta
+  const r=mm.automacaoDefinirCore('tv',true);
+  assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(r.ponto,'PTAUTOM 1');
+  // 8 m ortogonais + 3,4 m de subida/descida + 6 m (3 m por ponta) = 17,4 m; +30% = 23 m
+  assert.ok(Math.abs(r.planta-8)<1e-9); assert.ok(Math.abs(r.sobras-6)<1e-9); assert.equal(r.metrosPorAparelho,23); assert.match(r.cabo,/CAT05/);
+  assert.equal(S.items.filter(i=>/PTAUTOM/.test(i.p.modelo)).length,1);
+  mm.automacaoDefinirCore('tv',true); assert.equal(S.items.filter(i=>/PTAUTOM/.test(i.p.modelo)).length,1); // não duplica
+  assert.equal(mm.automacaoPendentesCore().length,0);
+  assert.equal(mm.automacaoDefinirCore('tv',false).automatizado,false);
+  // limites por NTL
+  S.items=[{uid:'r',p:L[4],pt:[100,0],pav:'Térreo',amb:'A',qty:8,disc:'av',irc:'ok'},{uid:'d',p:L[5],pt:[100,50],pav:'Térreo',amb:'A',qty:8,disc:'av',irc:'ok'}];
+  assert.equal(mm.automacaoPlanoNtlCore()[0].necessarios,1); // 8 + 8 = 16 aparelhos, 8 iguais
+  S.items[0].qty=9; assert.equal(mm.automacaoPlanoNtlCore()[0].necessarios,2); // 9 iguais
+  S.items[0].qty=8; S.items[1].qty=9; assert.equal(mm.automacaoPlanoNtlCore()[0].necessarios,2); // 17 no total
+  S.hubs=[]; S.items=[{uid:'tv',p:L[3],pt:[250,150],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}];
+  assert.match(mm.automacaoDefinirCore('tv',true).err,/QA/);
+  Object.assign(S,sv);
+  console.log('ok automacao');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

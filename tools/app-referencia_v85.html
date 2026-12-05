@@ -1098,7 +1098,7 @@ function ptLinks(o){const er=new Set(),R=ptRules();
  er.forEach(e=>{if(!o.warn.includes(e))o.warn.push(e)})}
 
 const IRL='Cabeamento IR (QA → aparelhos via NTL)',IRE='Cabos IR AC-IRE-1-FE (com programação)',IRN='Módulos NTL para controle IR',
- isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|multi-?room|multi-?zona|multizona|mutiroom|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
+ isIRD=p=>isTVp(p)||!isM(p)&&/\bsplit\b|ar condicionado|tv parede|tv de parede|painel|tv cliente|decoder|dvd|blu-?ray|video ?game|vídeo ?game|matriz|receiver|multi-?room|multi-?zona|multizona|mutiroom|projetor|tela retr|flap/.test(txt(p))&&!/suporte|\blift\b|extensor|splitter|spliter|(?<!tv a )(?<!tv à )(?<!tv por )(?<!tv com )cabo|caixa|placa|controladora|\bntl\b|ac-ire|moldura|bracket|pedestal|touch|keypad|automa[cç]|el[eé]trico|solar|dimmer/.test(txt(p)),
  irPos=it=>{if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='CAV'?{pos:h.pt,pav:h.pav}:null}return it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:null},
  irEl=it=>isIRD(it.p)&&it.prog!==false&&!!irPos(it);
 function irCalc(it){const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
@@ -1267,6 +1267,17 @@ function redeSugerirAutoCore(o){o=o||{};const cfg=redeConfigPadraoCore(),aceitos
   it.ptc='ok';it.ptsy=ptSys(it.p);if(cdef)it.ptp=cdef.i;
   aceitos.push({uid:uidOf(it),nome,qtd:q,central:hubName(r.c),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorPonto:r.per,metrosTotal:r.per*q,ponto:cdef?cdef.modelo:null})});
  return{ok:true,config:cfg,aceitos,pendentes,avisos}}
+const automacaoPerguntarEl=it=>!!it&&!!it.p&&!isCab(it)&&isIRD(it.p)&&/\btv\b|televis|decoder|receiver|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|apple ?tv/.test(txt(it.p))&&!!irPos(it);
+function automacaoPendentesCore(){return S.items.filter(it=>automacaoPerguntarEl(it)&&it.irc===undefined).map(it=>({uid:uidOf(it),nome:(it.p.marca?it.p.marca+' ':'')+it.p.modelo,ambiente:it.amb||it.pav||'',qtd:it.qty||1}))}
+function automacaoPlanoNtlCore(){return Object.values(irPlan()).map(x=>({central:hubName(x.qa),qaId:x.qa.id,aparelhos:x.D,tvs:x.kT,necessarios:x.need,existentes:x.have,adicionar:x.add,maxIguais:8,maxTotal:16,texto:hubName(x.qa)+': '+x.D+' aparelho(s) → '+x.need+' NTL (máx. 8 iguais e 16 no total por NTL); '+(x.add>0?'faltam '+x.add:'atendido')}))}
+function automacaoDefinirCore(uid,sim){const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};if(!automacaoPerguntarEl(it))return{err:'Este equipamento não entra na pergunta de automação.'};
+ if(!sim){it.irc='no';return{ok:true,automatizado:false}}
+ redeConfigPadraoCore();const r=irCalc(it);if(r.err)return{err:r.err};
+ let ponto=null;if(it.pt&&!it.ptAut){const q=ptCore2('au',it.pt,{amb:it.amb,hubPav:it.pav});if(q.err)return{err:q.err};q.item.qty=it.qty||1;q.item.ptDe=uidOf(it);it.ptAut=uidOf(q.item);ponto=q.item.p.modelo}
+ else if(it.ptAut){const e=S.items.find(i=>i.uid===it.ptAut);if(e)e.qty=it.qty||1}
+ it.irc='ok';if(it.prog===false)it.prog=true;
+ const pl=automacaoPlanoNtlCore().find(x=>x.qaId===r.qa.id)||null;
+ return{ok:true,automatizado:true,central:hubName(r.qa),cabo:r.cab.modelo,planta:r.len,vertical:r.vert,sobras:r.sob,total:r.tot,perdaPct:r.pd,metrosPorAparelho:r.per,metrosTotal:r.per*(it.qty||1),ponto,plano:pl}}
 function itensMoverSistemaCore(sel,disc,sysId){sel=sel||{};if(!CATS[disc])return{err:'Disciplina inválida.'};
  const ns=sysId==null||sysId===''?null:+sysId;if(ns!==null){const x=S.sys.find(y=>y.id===ns);if(!x)return{err:'Sistema não encontrado.'};if(x.disc!==disc)return{err:'Esse sistema pertence a outra disciplina.'}}
  const m=it=>(sel.disc===undefined||catI(it)===sel.disc)&&(sel.sys===undefined||(it.sys||null)===(sel.sys==null?null:+sel.sys))&&(sel.pi===undefined||String(it.p.i)===String(sel.pi))&&(sel.amb===undefined||(it.amb||'')===sel.amb)&&(sel.uids===undefined||sel.uids.includes(uidOf(it)));
