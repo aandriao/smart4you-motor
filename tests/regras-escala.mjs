@@ -619,4 +619,32 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok automacao IRE por sistema');
 }
 
+
+// cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10+i,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Nexans','NexansCAT06','cabo cat6','m','au'),mk(1,'Furukawa','CAT6 LSZH','cabo cat6','m','ti'),mk(2,'Nexans','NexansCAT05','cabo cat5','m','au'),mk(3,'Aqui','Antena Wi-Fi Teto','wi-fi teto','un','ti'),mk(4,'S4Y','PTCAB 1','ponto','un','ti')];
+  L[3].marca='Cliente';
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,sid:S.sid,pavs:S.pavs,wps:S.wps,pick:S.pick,linkCab:S.linkCab};
+  S.lib=L;S.cfg={};S.sys=[{id:1,disc:'ti',name:'Wi-Fi'}];S.sid=1;S.pick={};S.linkCab={};S.pavs={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.hubs=[{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'w1',p:L[3],pt:[250,100],pav:'Térreo',amb:'Suite',qty:1,disc:'ti',ptc:'ok'},{uid:'w2',p:L[3],pt:[250,200],pav:'Térreo',amb:'Sala',qty:1,disc:'ti',ptc:'ok'}];
+  mm.redeConfigPadraoCore();
+  let a=mm.cabosAutomaticosCore().cabos.filter(c=>c.sub==='wt'); assert.equal(a.length,2,JSON.stringify(a.map(x=>x.sub)));
+  assert.equal(a[0].produto.modelo,'NexansCAT06'); assert.ok(a[0].pts.length>=2);
+  // por ligação
+  let r=mm.caboAutomaticoTrocarCore(a[0].chave,1); assert.equal(r.ok,true);
+  a=mm.cabosAutomaticosCore().cabos.filter(c=>c.sub==='wt'); assert.equal(a[0].produto.modelo,'CAT6 LSZH'); assert.equal(a[0].trocado,true); assert.equal(a[1].produto.modelo,'NexansCAT06');
+  assert.equal(mm.linkItems().find(i=>i.sub==='wt'&&i.p===L[1]).qty>0,true);
+  // por grupo (todas as antenas de teto)
+  r=mm.caboAutomaticoTrocarCore(a[0].grupo,2); assert.equal(r.ligacoes,2); // CAT05 vale em TI
+  a=mm.cabosAutomaticosCore().cabos.filter(c=>c.sub==='wt'); assert.ok(a.every(x=>x.produto.modelo==='NexansCAT05'||x.produto.modelo==='CAT6 LSZH'));
+  assert.ok(mm.cabosAlternativasCore(a[0].chave).opcoes.length>=3);
+  assert.equal(mm.caboAutomaticoTrocarCore(a[0].chave,null).limpo,true);
+  // CAT06 nunca em automação (ligacao de IR e CAT05)
+  Object.assign(S,sv);
+  console.log('ok cabos automaticos');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
