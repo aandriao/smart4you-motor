@@ -1,3 +1,4 @@
+import assert from 'assert';
 import fs from 'fs';
 // Regras novas (nao existiam no app original): sem escala nao se lanca cabo; recalibrar recalcula os cabos ja lancados
 import {createMotor} from '../src/motor.generated.mjs';
@@ -352,8 +353,6 @@ const ambM=M.ambienteRenomearCore('Sala de cinema','Suíte',{mesclar:true});
 t('ambiente: mesclar une os dois e mantem a linha ja existente da planilha',ambM.ok&&ambM.mesclado&&S.items.filter(i=>i.amb==='Suíte').length===3&&S.proj.rooms.length===1&&S.proj.rooms[0].n==='Suíte'&&S.ambs.filter(x=>x==='Suíte').length===1&&S.wps.length===1&&S.wps[0].amb==='Suíte');
 t('ambiente: so trocar maiusculas/minusculas funciona e nome inexistente/vazio e recusado',M.ambienteRenomearCore('suíte','SUÍTE').ok&&S.proj.rooms[0].n==='SUÍTE'&&!!M.ambienteRenomearCore('Nada','X').err&&!!M.ambienteRenomearCore('SUÍTE','  ').err);
 S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
-console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
-
 // itensMoverSistemaCore
 {
   const mm = createMotor(S);
@@ -368,3 +367,5 @@ console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
   r = mm.itensMoverSistemaCore({uids:['a']},'au',null);assert.equal(S.items[0].sys,null);
   console.log('ok itensMoverSistemaCore');
 }
+
+console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
