@@ -192,4 +192,13 @@ t('situacao: novo, prospect e cliente',rs0.situacao==='novo'&&rs1.situacao==='pr
 t('resumo: ultimo orcamento, ultima compra e totais',rs2.ultimoOrcamento.id===2&&rs2.ultimaCompra.id===1&&rs2.nCompras===2&&rs2.totalComprado===1500&&rs2.totalOrcado===3500&&rs2.emAberto===1);
 t('prospect com orcamento em aberto nao e sem retorno; todos perdidos e',rs1.semRetorno===false&&M.cliResumoCore([{id:1,data:'2026-10-01',valor:10,situacao:'Perdido'}]).semRetorno===true);
 t('legenda padrao: fora da imagem e em 3 colunas',(l=>l.on&&l.out===true&&l.cols===3)(M.legPadrao()));
+// condicao escolhida pelo cliente
+delete S.cfg.condPadrao;S.cfg.mcMin=0;
+const ce=M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12}),cav=M.condEscolhidaCore(rowsC,PC,{avista:true}),cpd=M.condEscolhidaCore(rowsC,PC,{entPct:35,par:6});
+t('condicao escolhida: preco, fator, entrada e parcela',ce.ok&&ce.par===12&&ce.fator>1&&Math.abs(ce.entrada+ce.parcela*12-ce.preco)<0.01&&cav.ok&&cav.avista&&cav.fator<1&&cpd.ok&&Math.abs(cpd.fator-1)<1e-9);
+t('condicao escolhida mantem a mesma margem em R$',Math.abs(ce.mg-cpd.mg)<0.01&&Math.abs(cav.mg-cpd.mg)<0.01);
+t('condicao fora da grade recusada',!!M.condEscolhidaCore(rowsC,PC,{entPct:33,par:7}).err);
+S.cfg.mcMin=99;t('condicao abaixo da margem minima recusada',M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12}).abaixoMinimo===true);S.cfg.mcMin=0;
+const ev=M.escalarValoresCore([100.10,200.20,300.30,0.01],1234.57);t('reescala fecha o total exato em centavos',Math.abs(ev.reduce((a,b)=>a+b,0)-1234.57)<1e-9&&ev.every(x=>x>=0));
+t('reescala mantem a proporcao e zero',M.escalarValoresCore([0,0],10).every(x=>x===0)&&(x=>Math.abs(x[1]/x[0]-2)<0.01)(M.escalarValoresCore([1000,2000],1500)));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
