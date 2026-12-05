@@ -81,6 +81,13 @@ S.items=S.items.filter(i=>i.uid!=='sw3'&&i.uid!=='sw');const sw9={uid:'sw9',p:sw
 S.tmp=[[0,200],[300,450],[700,700]];const rr0=M.finCore({act:lib[0],amb:'Sala',origUid:'sw9'});t('cabo switch->PTCAB lancado',!rr0.err&&M.cabosARevisar().length===0);
 const dd=M.trocarCore([sw9],rcv,'av',{});t('trocar switch por receiver mantendo o cabo sinaliza o cabo a revisar (ponto de rede onde deveria ser PT AV)',dd.revisar.length===1&&dd.revisar[0].classeOrigem==='av'&&dd.revisar[0].classeDestino==='ti');
 const cc=M.corrigirPontoCore(dd.revisar[0].uid,{prev:'Multiroom'});const ptr=S.items.find(i=>i.uid==='ptr');t('corrigir troca o ponto por PT AV em AV com previsao',cc.ok&&ptr.p.modelo==='PT AV'&&ptr.disc==='av'&&ptr.prev==='Multiroom'&&M.cabosARevisar().length===0);
+// remover ponto errado: cabo + ponto (+ produto na ponta, opcional)
+S.items.push({uid:'sw10',p:sw,hub:'ht',qty:1,amb:'CTI-1',sys:'s5'},{uid:'ptx',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[650,650],pav:'Térreo',amb:'Sala',disc:'ti'},{uid:'prodx',p:lib[0],pt:[660,655],pav:'Térreo',amb:'Sala',disc:'av',qty:1});
+S.tmp=[[0,200],[300,450],[650,650]];const rpx=M.finCore({act:lib[0],amb:'Sala',origUid:'sw10'});const cabx=S.items.find(i=>i.pts&&i.own==="ptx");
+t('cabo para ponto errado existe',!rpx.err&&!!cabx);
+const rm0=M.removerPontoCore(cabx.uid);t('remover cabo+ponto mantem produto da ponta',rm0.ok&&!S.items.some(i=>i.uid==='ptx'||i===cabx)&&S.items.some(i=>i.uid==='prodx'));
+S.items.push({uid:'pty',p:S.lib.find(p=>p.modelo==='PTCAB1'),pt:[650,650],pav:'Térreo',amb:'Sala',disc:'ti'});S.tmp=[[0,200],[300,450],[650,650]];M.finCore({act:lib[0],amb:'Sala',origUid:'sw10'});const caby=S.items.find(i=>i.pts&&i.own==='pty');
+const rm1=M.removerPontoCore(caby.uid,{produto:true});t('remover com produto apaga cabo, ponto e produto da ponta',rm1.ok&&rm1.produtos.length===1&&!S.items.some(i=>i.uid==='pty'||i.uid==='prodx'||i===caby)&&!!M.removerPontoCore('nada').err);
 // instalar/programar na colocacao; IR so quando programar; multizona entra no IR
 S.hubs=[{id:'hq2',type:'QA',n:1,pt:[0,900],pav:'Térreo'}];S.wps=[];S.items=[];
 const mz={...elP,i:31,marca:'Sonos',modelo:'Multiroom Amp',desc:'',un:'un',cat:'av'};S.lib.push(mz);

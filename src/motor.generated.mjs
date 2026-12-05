@@ -152,6 +152,15 @@ function inferirLegados(){let n=0;const R=40;
 function corrigirPontoCore(cabUid,o){o=o||{};const c=S.items.find(i=>i.uid===cabUid&&isCab(i));if(!c)return{err:'Cabo não encontrado.'};const r=cabosARevisar().find(x=>x.uid===cabUid);if(!r)return{ok:true,nada:true};
  const d=ownerOf(c),np=ptProd(r.classeOrigem);if(!np)return{err:'Produto de '+PTNOME[r.classeOrigem]+' não encontrado na planilha. Cadastre-o na biblioteca.'};
  d.p=np;d.disc=r.classeOrigem;d.sys=curSysOf(np);if(r.classeOrigem==='av')d.prev=(o.prev||d.prev||'').trim();else delete d.prev;syncOwned();return{ok:true,ponto:np.modelo}}
+/* Remover o ponto errado: apaga o cabo, o ponto de chegada (PTCAB/PTAUTOM/PT AV) e, se pedido, o produto instalado na ponta (item a ate 40 px do ponto, no mesmo pavimento).
+   o.produto=true remove tambem esse produto. Devolve o que foi removido; outros cabos que chegavam ao ponto saem junto (ficam orfaos). */
+function removerPontoCore(cabUid,o){o=o||{};const c=S.items.find(i=>i.uid===cabUid&&isCab(i));if(!c)return{err:'Cabo não encontrado.'};
+ const d=ownerOf(c);if(!d)return{err:'Ponto de chegada não encontrado.'};
+ const pos=d.pt||d.pos||(d.x!==undefined?[d.x,d.y]:null);
+ const na=[];if(o.produto&&pos)S.items.forEach(i=>{if(i===d||isCab(i)||!i.pt||ptCls(i.p)||(d.pav&&i.pav&&pk(i.pav)!==pk(d.pav)))return;if(Math.hypot(i.pt[0]-pos[0],i.pt[1]-pos[1])<=40)na.push(i)});
+ const antes=S.items.length;S.items=S.items.filter(i=>i!==c&&i!==d&&!na.includes(i));
+ if(d.wp||d.id&&S.wps.includes(d))S.wps=S.wps.filter(w=>w!==d);
+ syncOwned();return{ok:true,ponto:d.p?d.p.modelo:'ponto',produtos:na.map(i=>i.p.modelo),removidos:antes-S.items.length}}
 /* Muda a categoria (disciplina) de um item; devolve false se ja era essa */
 function catCore(it,d){if(catI(it)===d)return false;it.disc=d;const sy=sysOf(d);it.sys=sy.length?sy[0].id:null;return true}
 /* Liga/desliga a sugestao de ponto de rede (campo 'ptn', de item ou quadro) ou de cabo CAT06 (campo 'ptc') */
@@ -585,4 +594,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavClearCore,pavDelCore,pavResumo,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavClearCore,pavDelCore,pavResumo,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
