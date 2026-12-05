@@ -146,15 +146,15 @@ t('grade recusa nomes repetidos e vazio',!!M.pavGradeCore(['A','a'],100,100).err
 // condicoes de pagamento: padrao 35% + 6x e alternativas com a MESMA margem
 const rowsC=[{p:{marca:'M',modelo:'X',prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,un:'un'},d:'av',sys:null,amb:'',q:1,va:20000,b:0,c:0,cm:11000,ci:0,cg:0,qi:0,qg:0}];
 const PC={imp:8,car:3.5,sel:12,ent:0,par:0,ven:4,arq:0,keep:'val',altE:0};delete S.cfg.condPadrao;
-const cd=M.condicoesCore(rowsC,PC);
+const cd=M.condicoesCore(rowsC,PC,{manter:'val'});
 t('padrao 35% e 6x quando nao configurado',cd.ok&&cd.base.entPct===35&&cd.base.par===6&&cd.cenarios.some(x=>x.padrao&&x.entPct===35&&x.par===6));
 const okMg=cd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mg-cd.base.mg)<0.01)&&Math.abs(cd.avista.mg-cd.base.mg)<0.01;
 t('todas as alternativas mantem exatamente a mesma margem em R$',okMg&&cd.cenarios.filter(x=>x.viavel).length>10);
 const c06=cd.cenarios.find(x=>x.entPct===0&&x.par===12),c35=cd.cenarios.find(x=>x.padrao);
 t('mais parcelas e menos entrada = preco maior ao cliente; a vista = menor',c06.preco>c35.preco&&cd.avista.preco<c35.preco&&Math.abs(c35.preco-cd.base.V)<0.01);
 t('entrada e parcela fecham o preco',cd.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.entrada+x.parcela*x.par-x.preco)<0.01));
-S.cfg.condPadrao={ent:50,par:10};const cd2=M.condicoesCore(rowsC,PC);t('padrao configuravel em S.cfg.condPadrao',cd2.base.entPct===50&&cd2.base.par===10&&cd2.cenarios.some(x=>x.padrao&&x.par===10));delete S.cfg.condPadrao;
-const cp=M.condicoesCore(rowsC,Object.assign({},PC,{keep:'pct'}));t('manter % sobre a venda mantem a MC% em todas',cp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cp.base.mcPct)<0.001));
+S.cfg.condPadrao={ent:50,par:10};const cd2=M.condicoesCore(rowsC,PC,{manter:'val'});t('padrao configuravel em S.cfg.condPadrao',cd2.base.entPct===50&&cd2.base.par===10&&cd2.cenarios.some(x=>x.padrao&&x.par===10));delete S.cfg.condPadrao;
+const cp=M.condicoesCore(rowsC,PC);t('manter % sobre a venda mantem a MC% em todas',cp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cp.base.mcPct)<0.001));
 t('sem itens devolve erro',!!M.condicoesCore([],PC).err);
 // especificador (arquiteto): comissao entra como P.arq; acima de 10% so o admin libera
 S.aprov=null;S.cfg.mcMin=0;delete S.cfg.espMax;S.espec=null;S.aprovEspec=null;
@@ -194,11 +194,11 @@ t('prospect com orcamento em aberto nao e sem retorno; todos perdidos e',rs1.sem
 t('legenda padrao: fora da imagem e em 3 colunas',(l=>l.on&&l.out===true&&l.cols===3)(M.legPadrao()));
 // condicao escolhida pelo cliente
 delete S.cfg.condPadrao;S.cfg.mcMin=0;
-const ce=M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12}),cav=M.condEscolhidaCore(rowsC,PC,{avista:true}),cpd=M.condEscolhidaCore(rowsC,PC,{entPct:35,par:6});
+const ce=M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12,base:{manter:'val'}}),cav=M.condEscolhidaCore(rowsC,PC,{avista:true,base:{manter:'val'}}),cpd=M.condEscolhidaCore(rowsC,PC,{entPct:35,par:6,base:{manter:'val'}});
 t('condicao escolhida: preco, fator, entrada e parcela',ce.ok&&ce.par===12&&ce.fator>1&&Math.abs(ce.entrada+ce.parcela*12-ce.preco)<0.01&&cav.ok&&cav.avista&&cav.fator<1&&cpd.ok&&Math.abs(cpd.fator-1)<1e-9);
 t('condicao escolhida mantem a mesma margem em R$',Math.abs(ce.mg-cpd.mg)<0.01&&Math.abs(cav.mg-cpd.mg)<0.01);
 t('condicao fora da grade recusada',!!M.condEscolhidaCore(rowsC,PC,{entPct:33,par:7}).err);
-S.cfg.mcMin=99;t('condicao abaixo da margem minima recusada',M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12}).abaixoMinimo===true);S.cfg.mcMin=0;
+S.cfg.mcMin=99;t('condicao abaixo da margem minima recusada',M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12,base:{manter:'val'}}).abaixoMinimo===true);S.cfg.mcMin=0;
 const ev=M.escalarValoresCore([100.10,200.20,300.30,0.01],1234.57);t('reescala fecha o total exato em centavos',Math.abs(ev.reduce((a,b)=>a+b,0)-1234.57)<1e-9&&ev.every(x=>x>=0));
 t('reescala mantem a proporcao e zero',M.escalarValoresCore([0,0],10).every(x=>x===0)&&(x=>Math.abs(x[1]/x[0]-2)<0.01)(M.escalarValoresCore([1000,2000],1500)));
 // numero do orcamento
@@ -226,4 +226,11 @@ t('resumo do cliente com etapas novas: Assinado/Pago contam como compra',M.cliRe
 // especificador: site e instagram normalizados
 const esi=M.espNormalizarCore({nome:'Ana',instagram:'https://www.instagram.com/Abdo.Nader/?hl=pt',site:'www.abdo.com.br',orcou2a:true,endereco:'\u00a0Av. X, 1'});
 t('instagram vira @perfil e site ganha https',esi.ok&&esi.esp.instagram==='@abdo.nader'&&esi.esp.site==='https://www.abdo.com.br'&&esi.esp.orcou2a===true&&esi.esp.endereco==='Av. X, 1'&&M.espNormalizarCore({nome:'A',instagram:'@@Amco.Arq '}).esp.instagram==='@amco.arq'&&M.espNormalizarCore({nome:'A'}).esp.instagram==='');
+// MC% identica em todas as condicoes (padrao), conferida por caminho independente: reescala as linhas ao preco da condicao e recalcula pela marginCore
+const cdp=M.condicoesCore(rowsC,PC),f0=cdp.base.mcPct;
+t('padrao mantem a MESMA MC% em todas as condicoes e a vista',cdp.mantem==='pct'&&cdp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-f0)<1e-6)&&Math.abs(cdp.avista.mcPct-f0)<1e-6);
+const indep=x=>{const f=x.preco/cdp.base.V,rr=rowsC.map(r=>Object.assign({},r,{va:r.va*f,b:r.b*f,c:r.c*f})),mm=M.mcCore(rr,Object.assign({},PC,{ent:x.entrada,par:x.par,keep:'pct'}));return mm.mcPct};
+t('conferencia independente (marginCore com preco reescalado, entrada e parcelas) bate a MC% base',cdp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(indep(x)-f0)<0.01)&&Math.abs(indep(Object.assign({},cdp.avista,{entrada:cdp.avista.preco,par:0}))-f0)<0.01);
+t('condicao padrao tem o preco dos itens e MC% da base',Math.abs(cdp.cenarios.find(x=>x.padrao).preco-cdp.base.V)<0.01);
+const cve=M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12});t('condicao escolhida tambem mantem a MC% (padrao)',cve.ok&&Math.abs(cve.mcPct-f0)<1e-6);
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

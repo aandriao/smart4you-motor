@@ -1198,20 +1198,21 @@ function marginCore(rows,P){
  const keepPct=P.keep==='pct',m0=V?mg/V:0,costs=CMV+CS,altE=Math.min(c0(P.altE),100)/100;
  const priceFor=(e,nn)=>{const k=t0+(nn>0?(1-e)*(car+(1-afac(im,nn))):0),den=keepPct?1-k-m0:1-k;return den>1e-9?(keepPct?costs:mg+costs)/den:null};
  return{af0:nn=>afac(im,nn),V,CMV,CS,grp,miss,imp,car,sel,n,ven,arq,im,entR,over,ef,ps,af,parc,finR,carR,t0,dR,dImp,dCar,dFin,dVen,dArq,net,mg,keepPct,m0,costs,altE,priceFor}}
-/* Condicao de pagamento PADRAO (entrada % e parcelas no cartao; padrao 35% + 6x, em S.cfg.condPadrao) e alternativas que mantem EXATAMENTE a mesma margem da empresa.
+/* Condicao de pagamento PADRAO (entrada % e parcelas no cartao; padrao 35% + 6x, em S.cfg.condPadrao) e alternativas que mantem EXATAMENTE a mesma margem de contribuicao (MC%) do orcamento.
+   PADRAO: mesma MC% em todas as condicoes (o.manter='pct'; considera imposto, comissoes, taxa de cartao e custo do parcelamento pela Selic). o.manter='val' mantem o mesmo valor em R$ (a MC% cai em precos maiores). O preco dos itens (V) e o da condicao padrao.
    Base = preco de venda dos itens com a condicao padrao. Cada alternativa (entrada x parcelas, e a vista) devolve o preco ao cliente que preserva a margem (em R$, ou em % se P.keep==='pct'), entrada, parcela e a MC resultante.
    o.entPct/o.par trocam o padrao so nesta chamada; o.entradas/o.parcelas trocam a grade. */
 function condicoesCore(rows,P,o){o=o||{};P=P||{};const pd=(S.cfg&&S.cfg.condPadrao)||{},c=x=>Math.max(0,+x||0);
  const ep=Math.min(100,o.entPct!==undefined?c(o.entPct):(pd.ent!==undefined?c(pd.ent):35)),np=Math.max(1,Math.floor(o.par!==undefined?c(o.par):(pd.par>0?pd.par:6)));
  const m0=marginCore(rows,P);if(!(m0.V>0))return{err:'Posicione itens no croqui para ver as condições de pagamento.'};
- const m=marginCore(rows,Object.assign({},P,{ent:m0.V*ep/100,par:np})),min=mcMin(),mgBase=m.mg,V=m.V;
+ const manter=o.manter==='val'?'val':'pct',m=marginCore(rows,Object.assign({},P,{ent:m0.V*ep/100,par:np,keep:manter})),min=mcMin(),mgBase=m.mg,V=m.V;
  const E=[...new Set([0,20,35,50,70,ep].concat(o.entradas||[]).map(x=>Math.min(100,c(x))))].filter(x=>x<100).sort((x,y)=>x-y),N=[...new Set([1,3,6,10,12,np].concat(o.parcelas||[]).map(x=>Math.max(1,Math.floor(c(x)))))].sort((x,y)=>x-y);
  const mk=(e,nn,id,pad)=>{const P1=m.priceFor(e,nn);if(P1===null)return{id,entPct:e*100,par:nn,viavel:false,padrao:pad};
   const k=m.t0+(nn>0?(1-e)*(m.car+(1-m.af0(nn))):0),mg=P1*(1-k)-m.costs,mc=P1?mg/P1*100:0,ent=nn>0?e*P1:P1;
   return{id,entPct:e*100,par:nn,viavel:true,padrao:pad,preco:P1,delta:P1-V,deltaPct:V?(P1-V)/V*100:0,entrada:ent,parcela:nn>0?P1*(1-e)/nn:0,mg,mcPct:mc,liberada:mc>=min-1e-9}};
  const cen=[];E.forEach(e=>N.forEach(nn=>cen.push(mk(e/100,nn,'e'+e+'x'+nn,Math.abs(e-ep)<1e-9&&nn===np))));
  const av=mk(1,0,'avista',false);
- return{ok:true,base:{entPct:ep,par:np,V,mg:mgBase,mcPct:V?mgBase/V*100:0,minimo:min},mantem:m.keepPct?'pct':'val',cenarios:cen,avista:av}}
+ return{ok:true,base:{entPct:ep,par:np,V,mg:mgBase,mcPct:V?mgBase/V*100:0,minimo:min},mantem:manter,cenarios:cen,avista:av}}
 /* Especificador (arquiteto/designer) do orcamento: nome, contato e comissao (% da venda), que entra no calculo da margem como premissa P.arq.
    Comissao acima do limite (S.cfg.espMax, padrao 10%) so vale com aprovacao do admin gravada no projeto (valida so para o mesmo especificador e a mesma comissao).
    O cadastro de especificadores (banco) e uma lista fora do projeto; aqui o motor so valida e aplica ao projeto. */
