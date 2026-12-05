@@ -201,4 +201,9 @@ t('condicao fora da grade recusada',!!M.condEscolhidaCore(rowsC,PC,{entPct:33,pa
 S.cfg.mcMin=99;t('condicao abaixo da margem minima recusada',M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12}).abaixoMinimo===true);S.cfg.mcMin=0;
 const ev=M.escalarValoresCore([100.10,200.20,300.30,0.01],1234.57);t('reescala fecha o total exato em centavos',Math.abs(ev.reduce((a,b)=>a+b,0)-1234.57)<1e-9&&ev.every(x=>x>=0));
 t('reescala mantem a proporcao e zero',M.escalarValoresCore([0,0],10).every(x=>x===0)&&(x=>Math.abs(x[1]/x[0]-2)<0.01)(M.escalarValoresCore([1000,2000],1500)));
+// numero do orcamento
+t('numero CAV-MMAAAA-NOMESOBRENOME',M.numeroOrcamentoCore('André Ferreira','2026-12-04',[]).numero==='CAV-122026-ANDREFERREIRA');
+t('numero ignora nomes do meio, particulas e acentos',M.numeroOrcamentoCore('Maria da Conceição de Souza Lima','2026-01-15',[]).numero==='CAV-012026-MARIALIMA'&&M.numeroOrcamentoCore('João D\'Ávila','2026-03-02',[]).numero==='CAV-032026-JOAODAVILA');
+t('numero com um nome so e com cliente vazio',M.numeroOrcamentoCore('Cher','2026-12-01',[]).numero==='CAV-122026-CHER'&&!!M.numeroOrcamentoCore('  ','2026-12-01',[]).err);
+t('mesmo cliente no mesmo mes recebe sufixo',M.numeroOrcamentoCore('André Ferreira','2026-12-20',['CAV-122026-ANDREFERREIRA']).numero==='CAV-122026-ANDREFERREIRA-2'&&M.numeroOrcamentoCore('André Ferreira','2026-12-20',['cav-122026-andreferreira','CAV-122026-ANDREFERREIRA-2']).numero==='CAV-122026-ANDREFERREIRA-3'&&M.numeroOrcamentoCore('André Ferreira','2027-01-02',['CAV-122026-ANDREFERREIRA']).numero==='CAV-012027-ANDREFERREIRA');
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
