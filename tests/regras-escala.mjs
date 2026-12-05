@@ -552,4 +552,26 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok programacao AV em sistema');
 }
 
+
+// Cabos CAT05/CAT06 disponiveis por disciplina, de varias marcas, mesmo cadastrados em Automacao na planilha
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Nexans','NexansCAT05','cabo','m','au'),mk(1,'Nexans','NexansCAT06','cabo','m','au'),mk(2,'Audioquest','Cabo de rede CAT 6','','mts','ti'),mk(3,'Furukawa','CAT5e UTP','cabo','m','ti'),mk(4,'X','Cabo som 2x1,5','cabo de som','m','av'),mk(5,'M','Cabo 2x1,5 automação','cabo','m','au'),mk(6,'M','Switch 8p','switch','un','ti')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick,tmp:S.tmp};
+  S.lib=L;S.sys=[{id:1,disc:'au',name:'Automação'},{id:2,disc:'ti',name:'Rede cabeada'}];S.pick={ti:2,au:1};S.hubs=[];S.wps=[];S.pavs={};S.items=[{uid:'a',p:L[6],pt:[0,0],pav:'Térreo',qty:1,disc:'ti'},{uid:'b',p:L[6],pt:[100,0],pav:'Térreo',qty:1,disc:'ti'}];
+  S.cfg={pe:'2.8',h1:'0.3',h2:'0.3',via:'direto',pd:'10',sb:'3'};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  const ids=d=>mm.cabosDaDisciplinaCore(d).cabos.map(c=>c.i).sort((a,b)=>a-b);
+  assert.deepEqual(ids('ti'),[0,1,2,3]);      // TI: CAT5 e CAT6 de todas as marcas
+  assert.deepEqual(ids('au'),[0,3,5]);       // Automação: CAT5 de qualquer marca (e cabos próprios dela), nunca CAT6
+  assert.deepEqual(ids('av'),[0,1,2,3,4]);    // AV: CAT5, CAT6 e cabos de AV
+  S.tmp=[[0,0],[100,0]]; let r=mm.finCore({act:L[0],amb:'',disc:'ti'}); assert.ok(!r.err,JSON.stringify(r));
+  const cb=()=>S.items.filter(i=>i.pts);assert.equal(cb()[0].disc,'ti'); assert.equal(cb()[0].sys,2); // Nexans CAT05 lançado em TI fica em TI
+  S.tmp=[[0,0],[100,0]]; r=mm.finCore({act:L[1],amb:'',disc:'au'}); assert.equal(cb()[1].disc,'ti'); // CAT06 não vai para automação
+  S.tmp=[[0,0],[100,0]]; r=mm.finCore({act:L[0],amb:'',disc:'au'}); assert.equal(cb()[2].disc,'au'); assert.equal(cb()[2].sys,1);
+  S.tmp=[[0,0],[100,0]]; r=mm.finCore({act:L[0],amb:'',disc:'av'}); assert.equal(cb()[3].disc,'av');
+  Object.assign(S,sv);
+  console.log('ok cabos por disciplina');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
