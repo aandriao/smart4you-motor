@@ -96,6 +96,23 @@ function projCalc(){const P=S.proj,cnt={};PJN.forEach(([k])=>{cnt[k]=P.rooms.red
 function projEscopo(){const P=S.proj,c=projCalc();return{cols:PJN.map(([k,n])=>({k,n})),rooms:(P.rooms||[]).map(r=>({n:r.n,na:!!r.na,f:PJN.reduce((o,[k])=>{o[k]=!r.na&&!!(r.f&&r.f[k]);return o},{})})),cnt:c.cnt,na:(P.rooms||[]).filter(r=>r.na).map(r=>r.n),rede:!!P.rede,pabx:!!P.pabx,cam:!!P.cam,total:c.total}}
 /* Edicao do calculo do projeto executivo (sem tela) */
 function pjAddRoom(n){n=String(n||'').trim();if(!n||S.proj.rooms.some(r=>pk(r.n)===pk(n)))return false;S.proj.rooms.push({n,f:{}});return true}
+/* Renomeia um ambiente em TODO o projeto (puro, sem tela): itens do croqui/orcamento, lista de ambientes, planilha de calculo do projeto (escopo), pontos de chegada e itens suprimidos.
+   Comparacao sem diferenciar maiusculas. Se o novo nome ja existe, recusa, a nao ser que o.mesclar=true (une os dois: na planilha de calculo vale a linha do nome que ja existia). */
+function ambienteRenomearCore(de,para,o){o=o||{};const a=String(de==null?'':de).trim(),n=String(para==null?'':para).trim().replace(/\s+/g,' '),k=x=>String(x||'').trim().toLowerCase();
+ if(!a)return{err:'Escolha o ambiente a renomear.'};if(!n)return{err:'Informe o novo nome do ambiente.'};if(n.length>60)return{err:'O nome do ambiente pode ter até 60 caracteres.'};
+ const proj=(S.proj&&S.proj.rooms)||[],todos=()=>[].concat(S.items.filter(i=>!i.hub&&i.amb).map(i=>i.amb),S.ambs||[],proj.map(r=>r.n),(S.wps||[]).map(w=>w.amb));
+ if(!todos().some(x=>k(x)===k(a)))return{err:'O ambiente “'+a+'” não foi encontrado neste projeto.'};
+ const mudaSoCaixa=k(a)===k(n),existe=!mudaSoCaixa&&todos().some(x=>k(x)===k(n));
+ if(existe&&!o.mesclar)return{err:'Já existe um ambiente chamado “'+n+'”. Escolha outro nome ou una os dois.',existe:true};
+ let itens=0,salas=0,pontos=0,suprimidos=0;
+ S.items.forEach(i=>{if(!i.hub&&i.amb&&k(i.amb)===k(a)){i.amb=n;itens++}});
+ if(S.ambs){S.ambs=S.ambs.map(x=>k(x)===k(a)?n:x);S.ambs=S.ambs.filter((x,j,v)=>v.findIndex(y=>k(y)===k(x))===j)}
+ if(S.proj&&S.proj.rooms){const jaTem=S.proj.rooms.some(r=>k(r.n)===k(n)&&k(r.n)!==k(a)),antes=S.proj.rooms.length;
+  if(jaTem){S.proj.rooms=S.proj.rooms.filter(r=>k(r.n)!==k(a));salas=antes-S.proj.rooms.length}
+  else S.proj.rooms.forEach(r=>{if(k(r.n)===k(a)){r.n=n;salas++}})}
+ if(S.wps){S.wps.forEach(w=>{if(k(w.amb)===k(a)){w.amb=n;pontos++}});const vist=new Set();S.wps=S.wps.slice().reverse().filter(w=>{const c=k(w.amb)+'|'+w.disc+'|'+k(w.pav);if(vist.has(c))return false;vist.add(c);return true}).reverse()}
+ if(S.sup&&S.sup.size){const novos=[];S.sup.forEach(key=>{const p=String(key).split('|');if(p.length===4){let am='';try{am=decodeURIComponent(p[3])}catch(e){am=p[3]}if(am&&k(am)===k(a)){novos.push([key,p[0]+'|'+p[1]+'|'+p[2]+'|'+encodeURIComponent(n)])}}});novos.forEach(([ve,no])=>{S.sup.delete(ve);S.sup.add(no);suprimidos++})}
+ return{ok:true,de:a,para:n,itens,salas,pontos,suprimidos,mesclado:existe}}
 function pjAmbsCroqui(){return[...new Set(S.items.filter(i=>!isCab(i)&&!i.hub&&i.amb).map(i=>i.amb).concat(S.ambs||[]))].sort((a,b)=>a.localeCompare(b,'pt'))}
 function pjImportar(){let n=0;pjAmbsCroqui().forEach(x=>{if(pjAddRoom(x))n++});return n}
 function pjPadrao(){let n=0;PJRM.forEach(x=>{if(pjAddRoom(x))n++});return n}
@@ -596,6 +613,20 @@ function ipPlan(){const m={},warn=new Set();
   const x=m[w.qa.id]=m[w.qa.id]||{qa:w.qa,D:0,pe:0,pu:0,sm:0,have:0,need:0,add:0};x.D+=ch;if(pe)x.pe+=q;else if(pu)x.pu+=ch;else x.sm+=q});
  Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isIPM(i.p)&&(i.hub===x.qa.id||i.ipFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.ceil(x.D/36);x.add=Math.max(x.need-x.have,0)});
  return{m,warn:[...warn]}}
+/* Sistemas = subgrupos de cada disciplina no orcamento (ex.: Automacao terreo, Controle de persianas superior). Lista padrao; o vendedor renomeia, adiciona e remove por orcamento. */
+const SISTEMAS_PADRAO=[['av','Home Theater'],['av','Sonorização ambiente'],['av','Controle de áudio e vídeo'],['au','Automação térreo'],['au','Automação social'],['au','Automação superior'],['au','Controle de ar condicionado'],['au','Controle de persianas térreo'],['au','Controle de persianas superior'],['ti','Rede cabeada'],['ti','Rede Wi-Fi'],['ti','Câmeras'],['el','Condicionadores de energia']];
+function sistemasPadraoCore(){return SISTEMAS_PADRAO.map(([disc,name])=>({disc,name}))}
+/* Edicao de sistemas (pura, sem tela): nome unico dentro da disciplina (sem diferenciar maiusculas), sem vazio. */
+function sistemaAdicionarCore(disc,nome){const n=String(nome==null?'Novo sistema':nome).trim().replace(/\s+/g,' ');
+ if(!CATS[disc])return{err:'Disciplina inválida.'};if(!n)return{err:'Informe o nome do sistema.'};if(n.length>60)return{err:'O nome do sistema pode ter até 60 caracteres.'};
+ if(S.sys.some(x=>x.disc===disc&&x.name.toLowerCase()===n.toLowerCase()))return{err:'Já existe um sistema chamado “'+n+'” em '+CATS[disc]+'.'};
+ const x={id:++S.sid,disc,name:n};S.sys.push(x);return{ok:true,sys:x}}
+function sistemaRenomearCore(id,nome){const x=S.sys.find(y=>y.id===+id);if(!x)return{err:'Sistema não encontrado.'};const n=String(nome||'').trim().replace(/\s+/g,' ');
+ if(!n)return{err:'Informe o nome do sistema.'};if(n.length>60)return{err:'O nome do sistema pode ter até 60 caracteres.'};
+ if(S.sys.some(y=>y.id!==x.id&&y.disc===x.disc&&y.name.toLowerCase()===n.toLowerCase()))return{err:'Já existe um sistema chamado “'+n+'” em '+CATS[x.disc]+'.'};
+ const antes=x.name;x.name=n;return{ok:true,sys:x,antes}}
+function sistemaRemoverCore(id){const x=S.sys.find(y=>y.id===+id);if(!x)return{err:'Sistema não encontrado.'};const q=S.items.filter(i=>i.sys===x.id).length;
+ S.items.forEach(i=>{if(i.sys===x.id)i.sys=null});S.sys=S.sys.filter(y=>y.id!==x.id);for(const k in S.pick)if(S.pick[k]===x.id)S.pick[k]=null;return{ok:true,removido:x,itensSemSistema:q}}
 function sysOf(d){return S.sys.filter(x=>x.disc===d)}
 function sysName(id){const x=S.sys.find(y=>y.id===id);return x?x.name:''}
 function curSysOf(a){const d=a&&a.cat;if(!d)return null;const v=S.pick[d];return S.sys.some(x=>x.id===v)?v:null}
@@ -861,4 +892,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,circuitosAplicarCorrecoesCore,gorduraCore,gorduraDefinirCore,gorduraLimparCore,centralPosicionarCore,gorduraLinhasCore,gorduraAplicarCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,circuitosAplicarCorrecoesCore,gorduraCore,gorduraDefinirCore,gorduraLimparCore,ambienteRenomearCore,sistemasPadraoCore,sistemaAdicionarCore,sistemaRenomearCore,sistemaRemoverCore,centralPosicionarCore,gorduraLinhasCore,gorduraAplicarCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

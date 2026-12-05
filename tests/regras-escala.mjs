@@ -332,4 +332,24 @@ t('central: limite de 3 QA por pavimento',!!hq4.err&&/Limite de 3/.test(hq4.err)
 t('central: tipo invalido recusado',!!M.centralPosicionarCore('XX',{x:1,y:1},'Térreo').err);
 t('central: outro pavimento aceita novo QA',M.centralPosicionarCore('QA',{x:10,y:10},'Superior').ok);
 S.hubs=[];S.hid=0;S.hseq={QA:0,CAV:0,CTI:0};
+// sistemas e ambientes: renomear, adicionar, remover
+const spdl=M.sistemasPadraoCore();
+t('sistemas padrao: automacao tem terreo, social, superior, ar condicionado e persianas',['Automação térreo','Automação social','Automação superior','Controle de ar condicionado','Controle de persianas térreo','Controle de persianas superior'].every(n=>spdl.some(x=>x.disc==='au'&&x.name===n))&&spdl.some(x=>x.disc==='av'&&x.name==='Sonorização ambiente')&&spdl.some(x=>x.disc==='av'&&x.name==='Controle de áudio e vídeo'));
+S.sys=[];S.sid=0;spdl.forEach(x=>S.sys.push({id:++S.sid,disc:x.disc,name:x.name}));S.pick={};
+const nSys0=S.sys.length,sisA=M.sistemaAdicionarCore('au','  Automação   piscina ');
+t('sistema: adicionar limpa espacos e grava',sisA.ok&&sisA.sys.name==='Automação piscina'&&S.sys.length===nSys0+1);
+t('sistema: nome repetido na disciplina e recusado (sem diferenciar maiusculas)',!!M.sistemaAdicionarCore('au','AUTOMAÇÃO PISCINA').err&&M.sistemaAdicionarCore('av','Automação piscina').ok);
+t('sistema: renomear e recusar repetido/vazio/inexistente',M.sistemaRenomearCore(sisA.sys.id,'Automação área gourmet').ok&&S.sys.find(x=>x.id===sisA.sys.id).name==='Automação área gourmet'&&!!M.sistemaRenomearCore(sisA.sys.id,'Automação social').err&&!!M.sistemaRenomearCore(sisA.sys.id,'  ').err&&!!M.sistemaRenomearCore(99999,'X').err);
+S.items=[{uid:'sy1',p:{marca:'M',modelo:'X'},sys:sisA.sys.id,qty:1,amb:'Sala',disc:'au'}];S.pick={au:sisA.sys.id};
+const sisR=M.sistemaRemoverCore(sisA.sys.id);t('sistema: remover deixa os itens sem sistema e limpa a escolha atual',sisR.ok&&sisR.itensSemSistema===1&&S.items[0].sys===null&&S.pick.au===null&&!S.sys.some(x=>x.id===sisA.sys.id));
+S.items=[{uid:'a1',p:{marca:'M',modelo:'X'},amb:'Sala TV',qty:1,disc:'av',sys:null},{uid:'a2',p:{marca:'M',modelo:'Y'},amb:'sala tv',qty:1,disc:'au',sys:null},{uid:'a3',p:{marca:'M',modelo:'Z'},amb:'Suíte',qty:1,disc:'au',sys:null},{uid:'a4',p:{marca:'M',modelo:'W'},amb:'QA-1 · Térreo',hub:1,qty:1,disc:'au',sys:null}];
+S.ambs=['Sala TV','Suíte'];S.proj={rooms:[{n:'Sala TV',f:{a:1}},{n:'Suíte',f:{}}]};S.wps=[{id:'w1',wp:true,amb:'Sala TV',disc:'au',pav:'Térreo',pt:[1,1]}];S.sup=new Set(['au|3|7|'+encodeURIComponent('Sala TV'),'au||x|prj']);
+const ambR=M.ambienteRenomearCore('Sala TV','Sala de cinema');
+t('ambiente: renomeia itens (inclusive caixa diferente), lista, planilha de projeto, pontos de chegada e suprimidos',ambR.ok&&ambR.itens===2&&ambR.salas===1&&ambR.pontos===1&&ambR.suprimidos===1&&S.items[0].amb==='Sala de cinema'&&S.items[1].amb==='Sala de cinema'&&S.ambs[0]==='Sala de cinema'&&S.proj.rooms[0].n==='Sala de cinema'&&S.proj.rooms[0].f.a===1&&S.wps[0].amb==='Sala de cinema'&&S.sup.has('au|3|7|'+encodeURIComponent('Sala de cinema'))&&S.sup.has('au||x|prj'));
+t('ambiente: itens alocados em central nao mudam',S.items[3].amb==='QA-1 · Térreo');
+t('ambiente: novo nome ja existente e recusado sem mesclar',(e=>e.err&&e.existe)(M.ambienteRenomearCore('Sala de cinema','Suíte'))&&S.items[0].amb==='Sala de cinema');
+const ambM=M.ambienteRenomearCore('Sala de cinema','Suíte',{mesclar:true});
+t('ambiente: mesclar une os dois e mantem a linha ja existente da planilha',ambM.ok&&ambM.mesclado&&S.items.filter(i=>i.amb==='Suíte').length===3&&S.proj.rooms.length===1&&S.proj.rooms[0].n==='Suíte'&&S.ambs.filter(x=>x==='Suíte').length===1&&S.wps.length===1&&S.wps[0].amb==='Suíte');
+t('ambiente: so trocar maiusculas/minusculas funciona e nome inexistente/vazio e recusado',M.ambienteRenomearCore('suíte','SUÍTE').ok&&S.proj.rooms[0].n==='SUÍTE'&&!!M.ambienteRenomearCore('Nada','X').err&&!!M.ambienteRenomearCore('SUÍTE','  ').err);
+S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
