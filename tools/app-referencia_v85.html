@@ -191,6 +191,48 @@ tr.g td{background:var(--bg);font-weight:600;text-align:left}tr.s td{font-weight
 <script>
 /* Legenda padrao do croqui e da proposta: FORA da imagem (abaixo da planta) e em 3 colunas (ocupa menos pagina). */
 function legPadrao(){return{on:true,out:true,cols:3,x:null,y:null,s:1}}
+/* Circuitos de iluminacao por produto e por sistema de automacao (puro, sem tela).
+   Prioridade: campos da biblioteca (p.cDim/p.cOn, se existirem) > leitura do modelo/descricao.
+   Retorna {dim,on,est}: circuitos dimerizaveis e on/off POR UNIDADE; est=true quando e estimativa por leitura do texto. */
+function circuitosProdutoCore(p){
+ if(!p)return{dim:0,on:0,est:false};
+ if(Number.isFinite(+p.cDim)||Number.isFinite(+p.cOn))return{dim:Math.max(0,+p.cDim||0),on:Math.max(0,+p.cOn||0),est:false};
+ const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+ if(p.cat&&p.cat!=='au')return{dim:0,on:0,est:false};
+ if(/cortina|persiana|ventilador|\bfan\b|motor|\bir\b|rs ?-?232|sensor de movimento|fonte|hub de rede|gateway|controle remoto|condicionador|\bac-rl/.test(t)&&!/dimmer|dimer|dimeriz|on ?\/? ?off/.test(t))return{dim:0,on:0,est:false};
+ const n=(re)=>{const m=t.match(re);return m?+m[1]:0};
+ let dim=0,on=0,est=false;
+ /* "(1 on/off e 1 dimmer)" ou "2 circuitos (1 on/off e 1 dimmer)" */
+ const par=t.match(/\((?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?on ?\/? ?off(?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?dimm?er/);
+ const par2=t.match(/\((?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?dimm?er(?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?on ?\/? ?off/);
+ if(par){on=+par[1];dim=+par[2]}
+ else if(par2){dim=+par2[1];on=+par2[2]}
+ else{
+  const eDim=/dimm?er|dimeriz|pwm|fitas? led/.test(t),eOn=/on ?\/? ?off|\bswitch\b|liga\/?desliga/.test(t);
+  const q=n(/(\d+)\s*(?:x\s*)?(?:canais|canal|circuitos?|secoes|saidas)\b/)||n(/\b(\d+)\s*(?:x\s*)?(?:canais|circuitos?)\b/);
+  if(eDim&&!eOn){dim=q||1;est=!q}
+  else if(eOn&&!eDim){on=q||1;est=!q}
+  else if(eDim&&eOn){dim=q||1;on=0;est=true}
+ }
+ /* mesmo modulo citado tambem para persianas/motores: a parte de iluminacao e estimada */
+ if((dim||on)&&/persiana|cortina|motor/.test(t))est=true;
+ return{dim,on,est}}
+/* items: [{p,qty,sys,disc}] ; sysList: [{id,disc,name}] ; devolve [{id,nome,dim,on,est,itens:[{modelo,qty,dim,on}]}] so para sistemas da disciplina 'au' com circuitos */
+function circuitosLuzCore(items,sysList){
+ const out=new Map();
+ (items||[]).forEach(it=>{
+  if(!it||!it.p)return;const d=it.disc!==undefined?it.disc:it.p.cat;if(d!=='au')return;
+  const c=circuitosProdutoCore(it.p);if(!c.dim&&!c.on)return;
+  const sy=(sysList||[]).find(x=>x.id===it.sys&&x.disc==='au'),id=sy?sy.id:0,q=Math.max(1,+it.qty||1);
+  let o=out.get(id);if(!o){o={id,nome:sy?sy.name:'Automação (sem sistema)',dim:0,on:0,est:false,itens:[]};out.set(id,o)}
+  o.dim+=c.dim*q;o.on+=c.on*q;if(c.est)o.est=true;
+  const k=o.itens.find(x=>x.modelo===it.p.modelo);if(k){k.qty+=q;k.dim+=c.dim*q;k.on+=c.on*q}else o.itens.push({modelo:it.p.modelo,qty:q,dim:c.dim*q,on:c.on*q})});
+ const ord=x=>x.id?(sysList||[]).findIndex(y=>y.id===x.id):9999;
+ return [...out.values()].sort((a,b)=>ord(a)-ord(b))}
+function circuitosTextoCore(r){
+ const a=[];if(r.dim)a.push(r.dim+' dimerizável(is)');if(r.on)a.push(r.on+' on/off');
+ return a.join(' · ')+(r.est?' (estimado)':'')}
+
 const $=s=>document.querySelector(s),S={leg:legPadrao(),hubs:[],ipNo:{},wps:[],ambs:[],ntlNo:{},hseq:{QA:0,CAV:0,CTI:0},hid:0,cat:'',lib:[],pxm:0,act:null,items:[],tmp:[],cal:[],mode:'',img:null,file:null};
 const brl=n=>(Math.abs(n)<0.005?0:n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
@@ -722,6 +764,8 @@ function legRows(LM){
  const R=[],cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
  LM.E.forEach(e=>R.push({k:e.kind,sym:e.sym,c:e.c,t:e.n+'  '+e.p.marca+' '+e.p.modelo+(e.p.desc&&e.p.desc!==e.p.modelo?' — '+cut(e.p.desc,34):'')+(e.kind==='cab'?'  ('+e.m.toFixed(1)+' m)':'  ×'+e.q)}));
  LM.H.forEach(h=>R.push({k:'hub',c:CC[HT[h.type].c],t:hubName(h)+' · '+h.pav+' — '+HT[h.type].n+' ('+S.items.filter(i=>i.hub===h.id).reduce((a,i)=>a+i.qty,0)+')',h}));
+ /* circuitos de iluminacao por sistema (so no croqui de automacao ou no completo) */
+ if(!S.cat||S.cat==='au')circuitosLuzCore(S.items,S.sys).forEach(r=>R.push({k:'hub',c:CC.au,t:'Iluminação · '+r.nome+': '+circuitosTextoCore(r)}));
  return R}
 /* desenha a legenda em N colunas; fonte f independente do tamanho geral sc */
 function paintLeg(g,R,x,y,k,sc,f,cols){
@@ -1494,6 +1538,10 @@ function hubBlock(d){
   const m={};S.items.filter(i=>i.hub===h.id).forEach(i=>{const k=i.p.i+'|'+catI(i),x=m[k]=m[k]||{p:i.p,q:0,t:i.sym||i.p.sym,c:CC[catI(i)]||CC['']};x.q+=i.qty});
   const cards=Object.values(m).map(x=>`<div class="hc"><div style="display:flex;justify-content:space-between;align-items:center"><img src="${icon(x.t,x.c)}" alt=""><b>×${x.q}</b></div><div><b>${esc(x.p.marca)} ${esc(x.p.modelo)}</b></div><div class="mut">${esc(x.p.desc)}</div></div>`).join('');
   return `<div style="margin-bottom:6px"><b>${esc(hubName(h))}</b> · ${esc(h.pav)}</div>`+(cards?`<div class="hcs">${cards}</div>`:'<div class="mut" style="margin-bottom:8px">Nenhum aparelho alocado.</div>')}).join('')}
+function circuitosBlock(){
+ const R=circuitosLuzCore(S.items,S.sys);if(!R.length)return '';
+ const tot=R.reduce((a,r)=>({dim:a.dim+r.dim,on:a.on+r.on}),{dim:0,on:0});
+ return '<h3>Controle de iluminação — circuitos por sistema</h3><table class="tb"><thead><tr><th>Sistema de automação</th><th>Circuitos dimerizáveis</th><th>Circuitos on/off</th></tr></thead><tbody>'+R.map(r=>`<tr><td>${esc(r.nome)}</td><td>${r.dim}</td><td>${r.on}</td></tr>`).join('')+(R.length>1?`<tr><td><b>Total</b></td><td><b>${tot.dim}</b></td><td><b>${tot.on}</b></td></tr>`:'')+'</tbody></table>'+(R.some(r=>r.est)?'<div class="mut">Quantidades estimadas pela descrição dos módulos; serão confirmadas no projeto executivo.</div>':'')}
 function edS(d){
  const rows=S.rows.filter(r=>r.d===d),nome=EDN[d];
  if(!rows.length)return `<div class="pg">${propHead(nome)}<div class="mut">Nenhum item de ${esc(nome)} no orçamento.</div></div>`;
@@ -1739,7 +1787,7 @@ function edG(){
  <h2>I – Introdução</h2><div class="tx">${tx('tIn')}</div><h2>II – ESCOPO DO PROJETO EXECUTIVO:</h2><div class="tx">${tx('tEs')}</div></div></div>
  <div class="pg t4 land"><h2 style="margin-top:0">Escopo do projeto executivo${ob?': '+esc(ob):''}</h2>${projScopeTbl()||scopeTbl()}${naBlock()}</div>
  <div class="pg t4"><div class="padx"><h2 style="margin-top:0">Croqui</h2></div>${planBlock('',true,'Croqui completo, com todas as disciplinas')}</div>
- ${(()=>{const hb=['au','av','ti'].map(hubBlock).join('');return hb?`<div class="pg t4"><div class="padx"><h2 style="margin-top:0">Quadros e centrais — equipamentos alocados</h2><div class="tx">Relação dos aparelhos instalados em cada quadro de automação (QA), central de áudio e vídeo (CAV) e central de TI (CTI).</div></div><div class="padx">${hb}</div></div>`:''})()}
+ ${(()=>{const hb=['au','av','ti'].map(hubBlock).join('')+circuitosBlock();return hb?`<div class="pg t4"><div class="padx"><h2 style="margin-top:0">Quadros e centrais — equipamentos alocados</h2><div class="tx">Relação dos aparelhos instalados em cada quadro de automação (QA), central de áudio e vídeo (CAV) e central de TI (CTI).</div></div><div class="padx">${hb}</div></div>`:''})()}
  <div class="pg t4 flow"><div class="padx"><h2 style="margin-top:0">III – VISÃO ANALÍTICA DOS SERVIÇOS/ PRODUTOS:</h2><div class="tx">${tx('tAn')}</div><div class="tx"><b>OBS 1:</b> Os itens em <span style="background:#ffff00">amarelo</span> são itens de fornecimento do cliente: ex.: TV, decoder TV a cabo etc.${anyCmp?' Itens em <b style="color:#e36c0a;text-decoration:underline">Laranja</b> apresentam o que foi alterado ou retirado da versão anterior.':''}</div></div>${anTable()}</div>
  <div class="pg t4"><div class="padx"><h2 style="margin-top:0">IV – VISÃO SINTÉTICA DOS SERVIÇOS/ PRODUTOS</h2><div class="tx">${tx('tSi')}</div></div>${syTable()}
  <div class="padx"><div class="bn" style="margin-top:14pt">Forma de Pagamento: ${esc(pg)}</div><h2>V – IMPORTANTE:</h2><div class="tx">${tx('tIm')}</div><h2>VI – CONSIDERAÇÕES FINAIS:</h2><div class="tx">${tx('tCo')}</div>

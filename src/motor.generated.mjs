@@ -3,6 +3,47 @@ export function createMotor(S){
 const $=sel=>{const v=(S.cfg||{})[String(sel).replace(/^#/,'')];return{value:v===undefined?'':v,checked:!!v,textContent:'',innerHTML:'',getContext(){return{}},width:(S.cvSize&&S.cvSize[0])||1200,height:(S.cvSize&&S.cvSize[1])||800,clientWidth:0,parentElement:null}};
 /* Legenda padrao do croqui e da proposta: FORA da imagem (abaixo da planta) e em 3 colunas (ocupa menos pagina). */
 function legPadrao(){return{on:true,out:true,cols:3,x:null,y:null,s:1}}
+/* Circuitos de iluminacao por produto e por sistema de automacao (puro, sem tela).
+   Prioridade: campos da biblioteca (p.cDim/p.cOn, se existirem) > leitura do modelo/descricao.
+   Retorna {dim,on,est}: circuitos dimerizaveis e on/off POR UNIDADE; est=true quando e estimativa por leitura do texto. */
+function circuitosProdutoCore(p){
+ if(!p)return{dim:0,on:0,est:false};
+ if(Number.isFinite(+p.cDim)||Number.isFinite(+p.cOn))return{dim:Math.max(0,+p.cDim||0),on:Math.max(0,+p.cOn||0),est:false};
+ const t=((p.modelo||'')+' '+(p.desc||'')).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+ if(p.cat&&p.cat!=='au')return{dim:0,on:0,est:false};
+ if(/cortina|persiana|ventilador|\bfan\b|motor|\bir\b|rs ?-?232|sensor de movimento|fonte|hub de rede|gateway|controle remoto|condicionador|\bac-rl/.test(t)&&!/dimmer|dimer|dimeriz|on ?\/? ?off/.test(t))return{dim:0,on:0,est:false};
+ const n=(re)=>{const m=t.match(re);return m?+m[1]:0};
+ let dim=0,on=0,est=false;
+ /* "(1 on/off e 1 dimmer)" ou "2 circuitos (1 on/off e 1 dimmer)" */
+ const par=t.match(/\((?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?on ?\/? ?off(?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?dimm?er/);
+ const par2=t.match(/\((?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?dimm?er(?:[^)]*?)(\d+)\s*(?:circuitos?\s*|canais?\s*|canal\s*)?on ?\/? ?off/);
+ if(par){on=+par[1];dim=+par[2]}
+ else if(par2){dim=+par2[1];on=+par2[2]}
+ else{
+  const eDim=/dimm?er|dimeriz|pwm|fitas? led/.test(t),eOn=/on ?\/? ?off|\bswitch\b|liga\/?desliga/.test(t);
+  const q=n(/(\d+)\s*(?:x\s*)?(?:canais|canal|circuitos?|secoes|saidas)\b/)||n(/\b(\d+)\s*(?:x\s*)?(?:canais|circuitos?)\b/);
+  if(eDim&&!eOn){dim=q||1;est=!q}
+  else if(eOn&&!eDim){on=q||1;est=!q}
+  else if(eDim&&eOn){dim=q||1;on=0;est=true}
+ }
+ /* mesmo modulo citado tambem para persianas/motores: a parte de iluminacao e estimada */
+ if((dim||on)&&/persiana|cortina|motor/.test(t))est=true;
+ return{dim,on,est}}
+/* items: [{p,qty,sys,disc}] ; sysList: [{id,disc,name}] ; devolve [{id,nome,dim,on,est,itens:[{modelo,qty,dim,on}]}] so para sistemas da disciplina 'au' com circuitos */
+function circuitosLuzCore(items,sysList){
+ const out=new Map();
+ (items||[]).forEach(it=>{
+  if(!it||!it.p)return;const d=it.disc!==undefined?it.disc:it.p.cat;if(d!=='au')return;
+  const c=circuitosProdutoCore(it.p);if(!c.dim&&!c.on)return;
+  const sy=(sysList||[]).find(x=>x.id===it.sys&&x.disc==='au'),id=sy?sy.id:0,q=Math.max(1,+it.qty||1);
+  let o=out.get(id);if(!o){o={id,nome:sy?sy.name:'Automação (sem sistema)',dim:0,on:0,est:false,itens:[]};out.set(id,o)}
+  o.dim+=c.dim*q;o.on+=c.on*q;if(c.est)o.est=true;
+  const k=o.itens.find(x=>x.modelo===it.p.modelo);if(k){k.qty+=q;k.dim+=c.dim*q;k.on+=c.on*q}else o.itens.push({modelo:it.p.modelo,qty:q,dim:c.dim*q,on:c.on*q})});
+ const ord=x=>x.id?(sysList||[]).findIndex(y=>y.id===x.id):9999;
+ return [...out.values()].sort((a,b)=>ord(a)-ord(b))}
+function circuitosTextoCore(r){
+ const a=[];if(r.dim)a.push(r.dim+' dimerizável(is)');if(r.on)a.push(r.on+' on/off');
+ return a.join(' · ')+(r.est?' (estimado)':'')}
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const CC={av:'#1e6b34',au:'#d32f2f',ti:'#1f5fbf',el:'#b7791f','':'#5d6b7a'},catI=it=>it.disc!==undefined?it.disc:it.p.cat,vis=it=>(!S.cat||catI(it)===S.cat)&&inPl(it);
@@ -318,6 +359,8 @@ function legRows(LM){
  const R=[],cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
  LM.E.forEach(e=>R.push({k:e.kind,sym:e.sym,c:e.c,t:e.n+'  '+e.p.marca+' '+e.p.modelo+(e.p.desc&&e.p.desc!==e.p.modelo?' — '+cut(e.p.desc,34):'')+(e.kind==='cab'?'  ('+e.m.toFixed(1)+' m)':'  ×'+e.q)}));
  LM.H.forEach(h=>R.push({k:'hub',c:CC[HT[h.type].c],t:hubName(h)+' · '+h.pav+' — '+HT[h.type].n+' ('+S.items.filter(i=>i.hub===h.id).reduce((a,i)=>a+i.qty,0)+')',h}));
+ /* circuitos de iluminacao por sistema (so no croqui de automacao ou no completo) */
+ if(!S.cat||S.cat==='au')circuitosLuzCore(S.items,S.sys).forEach(r=>R.push({k:'hub',c:CC.au,t:'Iluminação · '+r.nome+': '+circuitosTextoCore(r)}));
  return R}
 /* desenha a legenda em N colunas; fonte f independente do tamanho geral sc */
 function paintLeg(g,R,x,y,k,sc,f,cols){
@@ -775,4 +818,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,condEscolhidaCore,escalarValoresCore,numeroOrcamentoCore,followUpDefinirCore,followUpStatusCore,followUpSugeridoCore,followUpTextoCore,followUpIcsCore,poloPct,etapaInfoCore,podeMoverEtapaCore,ETAPAS,legPadrao,circuitosProdutoCore,circuitosLuzCore,circuitosTextoCore,cliNormalizarCore,cliSalvarNaLista,cliResumoCore,cpfOk,cnpjOk,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

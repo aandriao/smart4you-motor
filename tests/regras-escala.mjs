@@ -252,4 +252,23 @@ const tx=M.followUpTextoCore(fu1,{cliente:'Marcelo Tavares',numero:'CAV-122026-M
 t('texto do lembrete sem valores',/10\/12\/2026 às 09:30/.test(tx.assunto)&&/Marcelo/.test(tx.texto)&&!/R\$/.test(tx.texto));
 const ics=M.followUpIcsCore(fu1,{cliente:'Marcelo Tavares',numero:'CAV-122026-MARCELOTAVARES'});
 t('ics valido com alarmes',ics.ok&&/BEGIN:VEVENT/.test(ics.ics)&&/DTSTART:20261210T093000/.test(ics.ics)&&(ics.ics.match(/BEGIN:VALARM/g)||[]).length===2&&/\.ics$/.test(ics.nome));
+// circuitos de iluminacao por produto e por sistema de automacao
+const cpl=(modelo,desc,cat)=>M.circuitosProdutoCore({modelo,desc,cat:cat||'au'});
+t('circuitos: modulo dimer 8 canais = 8 dim',(c=>c.dim===8&&c.on===0&&!c.est)(cpl('X','Módulo dimer 8 Canais (requer CLT)')));
+t('circuitos: on/off 08 canais = 8 on',(c=>c.on===8&&c.dim===0)(cpl('X','Modulo On/off 08 canais para circuitos de iluminação')));
+t('circuitos: "06 Circuitos Dimmer" = 6 dim',cpl('X','Ilux  (06 Circuitos Dimmer)c/ Sensor Movimento').dim===6);
+t('circuitos: keypad com 1 on/off e 1 dimmer',(c=>c.on===1&&c.dim===1)(cpl('X','Keypad Infinet® com 2 circuitos (1 on/off e 1 Dimmer)')));
+t('circuitos: 6 secoes dimerizaveis = 6 dim',cpl('X','Modulo de parede para 6 seções dimerizáveis (triac)').dim===6);
+t('circuitos: dimmer de parede sem numero = 1 dim estimado',(c=>c.dim===1&&c.est)(cpl('X','Dimmer sem fio de parede para lampadas LED')));
+t('circuitos: keypad 4 canais on/off = 4 on',cpl('X','Keypad Essence 4 Canais On/off c/ 6 teclas').on===4);
+t('circuitos: persianas e IR nao contam',(c=>!c.dim&&!c.on)(cpl('X','Interface para cortinas com 01 canal relé 30A'))&&!cpl('X','Módulo IR + RS 232 + 2 Relés').on&&!cpl('X','Hub de rede e fonte 12V').on);
+t('circuitos: modulo on/off para persianas OU iluminacao fica estimado',(c=>c.on===2&&c.est)(cpl('X','Modulo wi-fi c/ 2 canais on/off para controle de persianas ou iluminação')));
+t('circuitos: fora da automacao nao conta',(c=>!c.dim&&!c.on)(cpl('X','Amplificador 16 canais 50W','av')));
+t('circuitos: campos da biblioteca valem mais que o texto',(c=>c.dim===3&&c.on===5&&!c.est)(M.circuitosProdutoCore({modelo:'X',desc:'Módulo dimer 8 canais',cat:'au',cDim:3,cOn:5})));
+const syl0=[{id:1,disc:'au',name:'Automação térreo'},{id:2,disc:'au',name:'Automação superior'}];
+const pDl={modelo:'D8',desc:'Módulo dimer 8 canais',cat:'au'},pOl={modelo:'O8',desc:'Módulo on/off 8 canais',cat:'au'},pAl={modelo:'A',desc:'Amplificador 4 canais',cat:'av'};
+const cll=M.circuitosLuzCore([{p:pDl,qty:2,sys:1},{p:pOl,qty:1,sys:1},{p:pDl,qty:1,sys:2},{p:pAl,qty:3,sys:1}],syl0);
+t('circuitos por sistema: soma por quantidade e separa sistemas',cll.length===2&&cll[0].nome==='Automação térreo'&&cll[0].dim===16&&cll[0].on===8&&cll[1].dim===8&&cll[1].on===0);
+t('circuitos: ignora disciplina que nao e automacao e sistema vazio',M.circuitosLuzCore([{p:pAl,qty:1,sys:1}],syl0).length===0&&M.circuitosLuzCore([],syl0).length===0);
+t('circuitos: texto legivel',M.circuitosTextoCore(cll[0])==='16 dimerizável(is) · 8 on/off');
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
