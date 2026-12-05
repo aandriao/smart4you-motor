@@ -481,4 +481,24 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok trocar cabo');
 }
 
+
+// IPM-36 / NTL ficam no quadro por padrao (a excecao e ficar fora), sem perguntar
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'Scenario','IPM-36','interface de pulsadores','un','au'),mk(1,'Scenario','KPUL2','pulsador 2 teclas','un','au')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,ipNo:S.ipNo,ntlNo:S.ntlNo,pick:S.pick};
+  S.lib=L;S.cfg={};S.sys=[];S.pick={};S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]}];S.wps=[];S.pavs={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.ipNo={};S.ntlNo={};
+  S.items=[{uid:'p1',p:L[1],pt:[50,50],pav:'Térreo',qty:20,disc:'au'}]; // 40 canais -> 2 modulos
+  const r=mm.moduloQuadroAutoCore();
+  assert.equal(r.alocados.length,1,JSON.stringify(r)); assert.equal(r.alocados[0].qtd,2); assert.equal(r.alocados[0].quadro,'QA-1');
+  const m=S.items.find(i=>i.p===L[0]); assert.equal(m.qty,2); assert.equal(m.hub,1);
+  assert.equal(mm.moduloQuadroAutoCore().alocados.length,0); // idempotente
+  S.items=[{uid:'p1',p:L[1],pt:[50,50],pav:'Térreo',qty:20,disc:'au'}]; // exceção: ficar fora
+  assert.equal(mm.moduloQuadroFicarForaCore('IPM',1).ok,true);
+  assert.equal(mm.moduloQuadroAutoCore().alocados.length,0);
+  Object.assign(S,sv);
+  console.log('ok modulos no quadro');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
