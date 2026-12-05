@@ -1267,9 +1267,31 @@ function etapaInfoCore(sit){const k=etKey(sit),i=ETAPAS.findIndex(e=>etKey(e)===
  if(/^(aprovad|vendid|contratad)/.test(k))return{etapa:'Assinado',idx:ETAPA_VENDA,noFunil:true,venda:true,perdido:false,aberta:false,proxima:ETAPAS[ETAPA_VENDA+1],legado:true};
  if(/^(em elabora|enviad|em revis)/.test(k))return{etapa:'Primeiro orçamento',idx:2,noFunil:true,venda:false,perdido:false,aberta:true,proxima:ETAPAS[3],legado:true};
  return{etapa:ETAPAS[0],idx:0,noFunil:true,venda:false,perdido:false,aberta:true,proxima:ETAPAS[1],legado:true}}
-/* Pode mover o orcamento para a etapa 'para'? Avancar a partir de Fechamento exige margem e comissao liberadas (vl = resultado de vendaLiberada). Perdido e voltar etapas sempre pode. */
-function podeMoverEtapaCore(de,para,vl){const a=etapaInfoCore(de),b=etapaInfoCore(para);if(b.perdido||(b.idx>=0&&b.idx<=Math.max(a.idx,0)&&!a.perdido))return{ok:true};
- if(b.idx>=ETAPA_TRAVA&&vl&&vl.ok===false){const m=vl.margemOk===false,e=vl.espec&&vl.espec.ok===false;return{err:'Não é possível avançar para “'+b.etapa+'”: '+(m&&e?'margem de contribuição abaixo do mínimo e comissão do especificador acima do limite, ambas sem aprovação do admin.':m?'margem de contribuição abaixo do mínimo sem aprovação do admin.':'comissão do especificador acima do limite sem aprovação do admin.'),bloqueado:true}}
+/* Pode mover o orcamento para a etapa 'para'? Regras do dono:
+   - so avanca uma etapa por vez (Contato frio pode ir a Reuniao ou a Primeiro orcamento; Primeiro orcamento pode ir a Negociacao sem ajuste; Orcamento ajustado e opcional);
+   - Reuniao: precisa de reuniao marcada (ctx.reuniao.data);
+   - Orcamento ajustado: so existe como revisao do primeiro (ctx.revisao >= 2);
+   - Fechamento: precisa de DATA PARA ASSINAR O CONTRATO (ctx.dataAssinatura) e margem + comissao liberadas (vl = vendaLiberada);
+   - Assinado: contrato assinado no DocuSign (ctx.contrato.docusignId com status concluido) ou arquivo assinado anexado (ctx.contrato.arquivo), ou admin (ctx.adminOk);
+   - Pago: SO o financeiro (ctx.perfil==='financeiro'; admin tambem) — com data e forma de recebimento (ctx.pagamento);
+   - Execucao de obra: passa para a area tecnica (exige Pago);
+   - Entregue: so com o checklist de entrega de obra anexado (ctx.checklistEntrega) ou admin com senha (ctx.adminOk);
+   - voltar etapa e livre ate Pago; de Pago em diante so admin; Perdido ate Fechamento (depois so admin).
+   Devolve {ok} ou {err,exige,bloqueado}. */
+const ETAPA_PROX={0:[1,2],1:[2],2:[3,4],3:[4],4:[5],5:[6],6:[7],7:[8],8:[9]};
+function podeMoverEtapaCore(de,para,vl,ctx){ctx=ctx||{};const a=etapaInfoCore(de),b=etapaInfoCore(para),adm=ctx.adminOk===true||ctx.perfil==='admin',nao=(err,exige)=>({err,exige,bloqueado:true});
+ if(b.perdido){if(a.perdido)return{ok:true};return a.idx>ETAPA_TRAVA&&!adm?nao('Depois de Fechamento só o admin pode marcar o orçamento como Perdido.','admin'):{ok:true}}
+ if(!a.perdido&&b.idx<=a.idx){return a.idx>=7&&b.idx<a.idx&&!adm?nao('Voltar uma etapa depois de “Pago” só o admin pode fazer.','admin'):{ok:true}}
+ const orig=a.perdido?0:a.idx;if(a.perdido&&!adm)return nao('Reabrir um orçamento Perdido: use a etapa Contato frio, Reunião ou Primeiro orçamento (ou peça ao admin).','ordem');
+ if(!adm&&!(ETAPA_PROX[orig]||[]).includes(b.idx))return nao('Avance uma etapa por vez: de “'+ETAPAS[orig]+'” o próximo passo é “'+(ETAPAS[(ETAPA_PROX[orig]||[])[0]]||'—')+'”.','ordem');
+ if(b.idx===1&&!(ctx.reuniao&&ctx.reuniao.data))return nao('“Reunião” só existe com uma reunião marcada: informe a data e a hora.','reuniao');
+ if(b.idx===3&&!(+ctx.revisao>=2))return nao('“Orçamento ajustado” é a revisão do primeiro orçamento: crie a Revisão 02 antes.','revisao');
+ if(b.idx===5&&!ctx.dataAssinatura)return nao('Sem data marcada para assinar o contrato não pode haver “Fechamento”: informe a data de assinatura.','dataAssinatura');
+ if(b.idx>=ETAPA_TRAVA&&vl&&vl.ok===false){const m=vl.margemOk===false,e=vl.espec&&vl.espec.ok===false;return nao('Não é possível avançar para “'+b.etapa+'”: '+(m&&e?'margem de contribuição abaixo do mínimo e comissão do especificador acima do limite, ambas sem aprovação do admin.':m?'margem de contribuição abaixo do mínimo sem aprovação do admin.':'comissão do especificador acima do limite sem aprovação do admin.'),'margem')}
+ if(b.idx===6&&!adm){const c=ctx.contrato||{};if(!((c.docusignId&&/conclu|complet|signed|assinad/i.test(String(c.docusignStatus||'')))||c.arquivo))return nao('“Assinado” só depois da assinatura do contrato no DocuSign (envelope concluído) ou com o contrato assinado anexado.','contrato')}
+ if(b.idx===7&&!(ctx.perfil==='financeiro'||adm))return nao('Só o financeiro pode marcar o orçamento como “Pago” (cartão passado ou depósito confirmado).','financeiro');
+ if(b.idx===7&&!(ctx.pagamento&&ctx.pagamento.data))return nao('Informe a data e a forma do recebimento (cartão ou depósito) para marcar “Pago”.','pagamento');
+ if(b.idx===9&&!(ctx.checklistEntrega||adm))return nao('“Entregue” só com o checklist de entrega de obra anexado (ou com a senha do admin).','checklist');
  return{ok:true}}
 const SIT_VENDA={test:x=>etapaInfoCore(x).venda},SIT_PERDA={test:x=>etapaInfoCore(x).perdido};
 function cliResumoCore(orcs){const L=(orcs||[]).filter(o=>o&&o.id!==undefined),cmp=(a,b)=>String(b.data||'').localeCompare(String(a.data||'')),vendas=L.filter(o=>SIT_VENDA.test(String(o.situacao||''))).sort(cmp),todos=L.slice().sort(cmp);
