@@ -233,4 +233,11 @@ const indep=x=>{const f=x.preco/cdp.base.V,rr=rowsC.map(r=>Object.assign({},r,{v
 t('conferencia independente (marginCore com preco reescalado, entrada e parcelas) bate a MC% base',cdp.cenarios.filter(x=>x.viavel).every(x=>Math.abs(indep(x)-f0)<0.01)&&Math.abs(indep(Object.assign({},cdp.avista,{entrada:cdp.avista.preco,par:0}))-f0)<0.01);
 t('condicao padrao tem o preco dos itens e MC% da base',Math.abs(cdp.cenarios.find(x=>x.padrao).preco-cdp.base.V)<0.01);
 const cve=M.condEscolhidaCore(rowsC,PC,{entPct:0,par:12});t('condicao escolhida tambem mantem a MC% (padrao)',cve.ok&&Math.abs(cve.mcPct-f0)<1e-6);
+// Polo Alphaville: deducao paga sempre que houver arquiteto responsavel
+S.espec=null;S.cfg.poloPct=2;t('sem arquiteto nao ha polo',M.poloPct()===0);
+M.espDefinirCore({nome:'Ana Arq',com:5});t('com arquiteto o polo vem de cfg.poloPct',M.poloPct()===2);
+const mgP0=M.mcCore(rowsC,Object.assign({},PC,{arq:5,polo:0})).mg,mgP2=M.mcCore(rowsC,Object.assign({},PC,{arq:5,polo:M.poloPct()})).mg;
+t('polo reduz a margem em 2% da venda',Math.abs((mgP0-mgP2)-20000*0.02)<0.5);
+const cpo=M.condicoesCore(rowsC,Object.assign({},PC,{arq:5,polo:2}));t('condicoes mantem a mesma MC% com polo',cpo.ok&&cpo.cenarios.filter(x=>x.viavel).every(x=>Math.abs(x.mcPct-cpo.base.mcPct)<1e-6));
+M.espDefinirCore({});delete S.cfg.poloPct;
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
