@@ -549,9 +549,25 @@ const espSig=e=>e?String(e.nome||'').trim().toLowerCase()+'|'+(+e.com||0):'';
 function espDefinirCore(d){d=d||{};if(d.nome===undefined&&d.com===undefined&&!d.tel&&!d.email){S.espec=null;S.aprovEspec=null;S.pedidoEspec=null;return{ok:true,limpo:true}}
  const nome=String(d.nome||'').trim();if(!nome)return{err:'Informe o nome do especificador (arquiteto).'};
  const com=Number(String(d.com===undefined||d.com===''?0:d.com).replace(',','.'));if(!isFinite(com)||com<0||com>100)return{err:'Comissão inválida: use um percentual entre 0 e 100.'};
- const old=S.espec;S.espec={id:d.id||(old&&old.id)||('esp-'+Date.now().toString(36)),nome,empresa:String(d.empresa||'').trim(),tel:String(d.tel||'').trim(),email:String(d.email||'').trim(),obs:String(d.obs||'').trim(),com};
+ const old=S.espec;S.espec={id:d.id||(old&&old.id)||('esp-'+Date.now().toString(36)),nome,empresa:String(d.empresa||'').trim(),cargo:String(d.cargo||'').trim(),tel:String(d.tel||'').trim(),email:String(d.email||'').trim(),obs:String(d.obs||'').trim(),com};
  if(S.aprovEspec&&S.aprovEspec.sig!==espSig(S.espec))S.aprovEspec=null;if(S.pedidoEspec&&S.pedidoEspec.sig!==espSig(S.espec))S.pedidoEspec=null;
  return{ok:true,espec:S.espec,acima:com>espMax()+1e-9,limite:espMax()}}
+/* Cadastro de especificador (registro do banco de especificadores): normaliza e valida. Nao mexe no projeto.
+   Campos: nome (completo), empresa, cargo, tels[] (ou tel), email, endereco, nasc (AAAA-MM-DD), rt (% de RT/comissao padrao sugerida), socios[] (ids de outros especificadores da mesma empresa), obs. */
+function espNormalizarCore(d){d=d||{};const nome=String(d.nome||'').trim();if(!nome)return{err:'Informe o nome completo.'};
+ const email=String(d.email||'').trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return{err:'E-mail inválido.'};
+ let nasc=String(d.nasc||'').trim();if(nasc){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(nasc),dt=m&&new Date(nasc+'T00:00:00Z');if(!m||isNaN(dt)||dt.getUTCMonth()+1!==+m[2]||dt.getUTCDate()!==+m[3]||+m[1]<1900||dt>new Date())return{err:'Data de nascimento inválida (use AAAA-MM-DD).'}}
+ const rtRaw=d.rt===undefined||d.rt===null||d.rt===''?null:Number(String(d.rt).replace(',','.'));if(rtRaw!==null&&(!isFinite(rtRaw)||rtRaw<0||rtRaw>100))return{err:'% de RT inválido: use um valor entre 0 e 100.'};
+ const tels=[...new Set((Array.isArray(d.tels)?d.tels:[d.tel]).map(x=>String(x||'').trim()).filter(Boolean))];
+ const id=d.id||('esp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
+ const socios=[...new Set((d.socios||[]).map(String).filter(x=>x&&x!==id))];
+ return{ok:true,esp:{id,nome,empresa:String(d.empresa||'').trim(),cargo:String(d.cargo||'').trim(),tels,email,endereco:String(d.endereco||'').trim(),nasc,rt:rtRaw,socios,obs:String(d.obs||'').trim()}}}
+/* Aplica um cadastro na lista (retorna nova lista) e liga sócios nos dois sentidos (se A tem B como sócio, B passa a ter A). */
+function espSalvarNaLista(lista,d){const r=espNormalizarCore(d);if(r.err)return r;let L=(lista||[]).map(x=>Object.assign({},x));const i=L.findIndex(x=>x.id===r.esp.id);
+ if(i>=0)L[i]=r.esp;else{if(L.some(x=>x.nome.toLowerCase()===r.esp.nome.toLowerCase()&&x.email.toLowerCase()===r.esp.email.toLowerCase()))return{err:'Já existe um especificador com esse nome e e-mail.'};L.push(r.esp)}
+ L.forEach(x=>{if(x.id===r.esp.id)return;const tem=r.esp.socios.includes(x.id),tinha=(x.socios||[]).includes(r.esp.id);if(tem&&!tinha)x.socios=[...(x.socios||[]),r.esp.id];if(!tem&&tinha)x.socios=x.socios.filter(y=>y!==r.esp.id)});
+ return{ok:true,lista:L,esp:r.esp}}
+function espExcluirDaLista(lista,id){return(lista||[]).filter(x=>x.id!==id).map(x=>Object.assign({},x,{socios:(x.socios||[]).filter(y=>y!==id)}))}
 /* percentual de comissao do especificador a usar como P.arq */
 const espPct=()=>S.espec?(+S.espec.com||0):0;
 function espLiberada(o){o=o||{};const e=S.espec,lim=espMax();if(!e)return{tem:false,com:0,limite:lim,acima:false,aprovada:false,pendente:false,ok:true};
@@ -642,4 +658,4 @@ function scopeCore(){
  const cols=Object.keys(C).sort((a,b)=>(O[C[a].d]??4)-(O[C[b].d]??4)||C[a].lab.localeCompare(C[b].lab)),rows=Object.values(R);
  const NM={au:'Automação',av:'Áudio e Vídeo',ti:'TI / Câmeras',el:'Elétrica','':'Outros'},grp=[];cols.forEach(k=>{const d=C[k].d,g=grp[grp.length-1];if(g&&g.d===d)g.n++;else grp.push({d,n:1})});
  return{C,cols,rows,grp,NM}}
-return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,espDefinirCore,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}
+return{budgetCore,projCalc,projItem,computeLinks,linkItems,parseLib,marginCore,cmpMap,cmpDiff,cmpTot,purchList,purchCore,propBlocks,syCore,scopeCore,pjPack,pjRestore,render,pjUpdCore,placeCore,calApply,placePavCore,hitCore,finCore,cabPtCore,moveCore,delCore,catCore,toggleCore,undoCore,clearCore,ctxInfo,hubOk,toHubCore,anchorAt,ptAvCore,ptAvProd,ptProd,origCls,ptCls,cabosDe,trocarCore,cabosARevisar,corrigirPontoCore,removerPontoCore,inferirLegados,projEscopo,sym,symOf,pavAddCore,pavSetPlanCore,pavLvlCore,pavAreaCore,pavShaftCore,pavAt,pavGradeCore,pavClearCore,pavDelCore,pavResumo,espDefinirCore,espNormalizarCore,espSalvarNaLista,espExcluirDaLista,espPct,espLiberada,pedirAprovacaoEspecCore,aprovarEspecCore,revogarAprovacaoEspecCore,espMax,condicoesCore,mcCore,vendaLiberada,pedirAprovacaoCore,aprovarMargemCore,revogarAprovacaoCore,mcMin,CC,pjAddRoom,pjAmbsCroqui,pjImportar,pjPadrao,pjDetalhe,legModel,irEl,isIRD}}

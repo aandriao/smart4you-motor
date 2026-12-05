@@ -173,4 +173,12 @@ M.aprovarEspecCore({por:'Admin'});t('selo invalido derruba a aprovacao',!M.espLi
 S.cfg.espMax=20;t('limite configuravel pelo admin',!M.espLiberada().acima&&M.espLiberada().ok);delete S.cfg.espMax;
 const pkk=M.pjPack?M.pjPack():null;if(pkk){t('especificador e aprovacao vao no arquivo do projeto',pkk.espec&&pkk.espec.com===15&&!!pkk.aprovEspec)}
 M.espDefinirCore({});t('limpar especificador',S.espec===null&&M.espLiberada().ok);
+// cadastro de especificadores
+t('cadastro exige nome, valida email, nascimento e RT',!!M.espNormalizarCore({nome:''}).err&&!!M.espNormalizarCore({nome:'A',email:'x'}).err&&!!M.espNormalizarCore({nome:'A',nasc:'1990-02-31'}).err&&!!M.espNormalizarCore({nome:'A',nasc:'2999-01-01'}).err&&!!M.espNormalizarCore({nome:'A',rt:101}).err);
+const cn=M.espNormalizarCore({nome:'Ana Souza',empresa:'Studio A',cargo:'Sócia',tels:['11 9999-0000','11 9999-0000','11 3333-0000'],email:'ana@a.com',endereco:'Rua X, 10',nasc:'1985-07-20',rt:'10,5'});
+t('cadastro normaliza telefones unicos e RT',cn.ok&&cn.esp.tels.length===2&&cn.esp.rt===10.5&&cn.esp.nasc==='1985-07-20');
+let LE=[];const sa=M.espSalvarNaLista(LE,{id:'a',nome:'Ana Souza',email:'ana@a.com',empresa:'Studio A'});LE=sa.lista;const sb=M.espSalvarNaLista(LE,{id:'b',nome:'Bruno Lima',email:'b@a.com',empresa:'Studio A',socios:['a']});LE=sb.lista;
+t('socios ligados nos dois sentidos',LE.find(x=>x.id==='a').socios.includes('b')&&LE.find(x=>x.id==='b').socios.includes('a'));
+LE=M.espSalvarNaLista(LE,{id:'b',nome:'Bruno Lima',email:'b@a.com',socios:[]}).lista;t('remover socio desfaz nos dois sentidos',!LE.find(x=>x.id==='a').socios.includes('b'));
+t('duplicado recusado e exclusao limpa vinculos',!!M.espSalvarNaLista(LE,{nome:'ana souza',email:'ANA@a.com'}).err&&!M.espExcluirDaLista(M.espSalvarNaLista(LE,{id:'b',nome:'Bruno Lima',email:'b@a.com',socios:['a']}).lista,'b').some(x=>(x.socios||[]).includes('b')));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
