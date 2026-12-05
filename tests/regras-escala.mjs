@@ -191,4 +191,5 @@ const rs0=M.cliResumoCore([]),rs1=M.cliResumoCore([{id:1,data:'2026-10-01',valor
 t('situacao: novo, prospect e cliente',rs0.situacao==='novo'&&rs1.situacao==='prospect'&&rs2.situacao==='cliente');
 t('resumo: ultimo orcamento, ultima compra e totais',rs2.ultimoOrcamento.id===2&&rs2.ultimaCompra.id===1&&rs2.nCompras===2&&rs2.totalComprado===1500&&rs2.totalOrcado===3500&&rs2.emAberto===1);
 t('prospect com orcamento em aberto nao e sem retorno; todos perdidos e',rs1.semRetorno===false&&M.cliResumoCore([{id:1,data:'2026-10-01',valor:10,situacao:'Perdido'}]).semRetorno===true);
+t('legenda padrao: fora da imagem e em 3 colunas',(l=>l.on&&l.out===true&&l.cols===3)(M.legPadrao()));
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)

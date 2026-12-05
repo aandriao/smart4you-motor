@@ -189,7 +189,9 @@ tr.g td{background:var(--bg);font-weight:600;text-align:left}tr.s td{font-weight
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
-const $=s=>document.querySelector(s),S={leg:{on:true,x:null,y:null,s:1},hubs:[],ipNo:{},wps:[],ambs:[],ntlNo:{},hseq:{QA:0,CAV:0,CTI:0},hid:0,cat:'',lib:[],pxm:0,act:null,items:[],tmp:[],cal:[],mode:'',img:null,file:null};
+/* Legenda padrao do croqui e da proposta: FORA da imagem (abaixo da planta) e em 3 colunas (ocupa menos pagina). */
+function legPadrao(){return{on:true,out:true,cols:3,x:null,y:null,s:1}}
+const $=s=>document.querySelector(s),S={leg:legPadrao(),hubs:[],ipNo:{},wps:[],ambs:[],ntlNo:{},hseq:{QA:0,CAV:0,CTI:0},hid:0,cat:'',lib:[],pxm:0,act:null,items:[],tmp:[],cal:[],mode:'',img:null,file:null};
 const brl=n=>(Math.abs(n)<0.005?0:n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=v=>typeof v==='number'&&isFinite(v)?v:0;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
