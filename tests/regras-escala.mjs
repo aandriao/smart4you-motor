@@ -669,6 +669,21 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok produto direto na central');
 }
 
+// ambientes: lista fechada, sem duplicar por acento/caixa
+{
+  const mm=createMotor(S);
+  const sv={items:S.items,ambs:S.ambs,proj:S.proj};
+  S.items=[{uid:'a',p:{i:0},qty:1,amb:'Suíte Master'},{uid:'b',p:{i:0},qty:1,amb:'Sala'}];S.ambs=['Jantar'];S.proj=null;
+  assert.deepEqual(mm.ambienteListaCore(),['Jantar','Sala','Suíte Master']);
+  assert.deepEqual(mm.ambienteResolverCore('suite  master'),{nome:'Suíte Master',novo:false});
+  assert.deepEqual(mm.ambienteResolverCore('SALA'),{nome:'Sala',novo:false});
+  let r=mm.ambienteResolverCore('Sala de Estar'); assert.equal(r.novo,true); assert.deepEqual(r.parecidos,['Sala']);
+  assert.equal(mm.ambienteAdicionarCore('Sala de Estar').novo,true); assert.ok(mm.ambienteListaCore().includes('Sala de Estar'));
+  assert.equal(mm.ambienteAdicionarCore('sala de estar').novo,false); assert.ok(mm.ambienteResolverCore('').err);
+  Object.assign(S,sv);
+  console.log('ok ambientes lista fechada');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {

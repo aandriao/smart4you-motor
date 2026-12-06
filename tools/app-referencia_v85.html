@@ -646,6 +646,17 @@ const wpFor=(amb,pav,disc)=>!amb||!disc?null:(S.wps||[]).find(w=>w.amb===amb&&w.
  viaTx=r=>r&&r.via?' (inclui a passagem pelo ponto de chegada de '+esc(r.via.amb)+' · '+(CATS[r.via.disc]||r.via.disc)+')':'';
 function renderWps(){const e=$('#wpList');if(!e)return;e.innerHTML=(S.wps.length?'Pontos de chegada: '+S.wps.map((w,i)=>`${esc(w.amb)} · ${esc(CATS[w.disc]||w.disc)} <button type="button" data-wx="${i}" title="Excluir ponto de chegada" style="padding:0 5px">×</button>`).join(' · '):'<span class="mut">Pontos de chegada: nenhum (botão direito num produto → “Ponto de chegada do ambiente”).</span>')}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-wx]');if(!b)return;S.wps.splice(+b.dataset.wx,1);syncOwned();draw();bud()});
+/* Lista fechada de ambientes do projeto (itens do croqui, ambientes criados e comodos do projeto executivo); pura */
+function ambienteListaCore(){const m=new Map();const add=n=>{n=String(n||'').trim().replace(/\s+/g,' ');if(!n)return;const k=nz2(n);if(!m.has(k))m.set(k,n)};
+ S.items.filter(i=>!isCab(i)&&!i.hub&&i.amb).forEach(i=>add(i.amb));(S.ambs||[]).forEach(add);((S.proj&&S.proj.rooms)||[]).forEach(r=>add(r.n));
+ return[...m.values()].sort((a,b)=>a.localeCompare(b,'pt'))}
+/* Resolve um nome digitado para o ambiente que ja existe (sem diferenca de acento, caixa ou espacos); novo = nao existe */
+function ambienteResolverCore(txt0){const n=String(txt0||'').trim().replace(/\s+/g,' ');if(!n)return{err:'Informe o ambiente.'};
+ const k=nz2(n),ex=ambienteListaCore().find(a=>nz2(a)===k);if(ex)return{nome:ex,novo:false};
+ const par=ambienteListaCore().filter(a=>{const x=nz2(a);return x.includes(k)||k.includes(x)});return{nome:n,novo:true,parecidos:par}}
+/* Cria um ambiente da lista (ou devolve o que ja existe com o mesmo nome) */
+function ambienteAdicionarCore(txt0){const r=ambienteResolverCore(txt0);if(r.err||!r.novo)return r.err?r:{ok:true,nome:r.nome,novo:false};
+ S.ambs=S.ambs||[];S.ambs.push(r.nome);return{ok:true,nome:r.nome,novo:true,parecidos:r.parecidos}}
 const ambNames=()=>[...new Set(S.items.filter(i=>!isCab(i)&&!i.hub&&i.amb).map(i=>i.amb).concat(S.ambs||[],(S.proj&&S.proj.rooms||[]).map(r=>r.n),$('#amb').value.trim()?[$('#amb').value.trim()]:[]))].sort((a,b)=>a.localeCompare(b,'pt'));
 function setAmb(list,nm){nm=(nm||'').trim();list.forEach(i=>{i.amb=nm});if(nm&&!(S.ambs||[]).includes(nm))S.ambs.push(nm);draw();bud()}
 function findOwner(pt){let best=null,bd=32;
