@@ -859,6 +859,20 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok sistema de automacao escolhido');
 }
 
+// mover aparelho de sistema leva junto o ponto de automacao e o IRE (nada fica cobrado no sistema antigo)
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,sys:S.sys,hubs:S.hubs,pick:S.pick};
+  const mk=(i,modelo,un,cat)=>({i,marca:'M',modelo,desc:'',un,prod:1,inst:1,prog:1,cp:0,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  S.lib=[mk(0,'TV X','un','av'),mk(1,'PTAUTOM1','pt','au')];S.pick={};S.hubs=[];
+  S.sys=[{id:2,disc:'au',name:'AC Terreo'},{id:7,disc:'au',name:'AV Sup'}];
+  S.items=[{uid:'tv',p:S.lib[0],qty:1,disc:'av',irc:'ok',irs:2,ptAut:'pt1'},{uid:'pt1',p:S.lib[1],qty:1,disc:'au',sys:2,ptDe:'tv'}];
+  assert.equal(mm.itensMoverSistemaCore({uids:['tv']},'au',7).ok,true);
+  assert.equal(S.items[1].sys,7); assert.equal(S.items[0].irs,7);
+  Object.assign(S,sv);
+  console.log('ok mover leva dependentes');
+}
+
 // TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
 {
   const mm=createMotor(S);

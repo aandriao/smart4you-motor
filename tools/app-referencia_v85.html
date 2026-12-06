@@ -1400,7 +1400,10 @@ function itensMoverSistemaCore(sel,disc,sysId){sel=sel||{};if(!CATS[disc])return
  const ns=sysId==null||sysId===''?null:+sysId;if(ns!==null){const x=S.sys.find(y=>y.id===ns);if(!x)return{err:'Sistema não encontrado.'};if(x.disc!==disc)return{err:'Esse sistema pertence a outra disciplina.'}}
  const m=it=>(sel.disc===undefined||catI(it)===sel.disc)&&(sel.sys===undefined||(it.sys||null)===(sel.sys==null?null:+sel.sys))&&(sel.pi===undefined||String(it.p.i)===String(sel.pi))&&(sel.amb===undefined||(it.amb||'')===sel.amb)&&(sel.uids===undefined||sel.uids.includes(uidOf(it)));
  if(sel.disc===undefined&&sel.sys===undefined&&sel.pi===undefined&&sel.amb===undefined&&sel.uids===undefined)return{err:'Diga quais itens mover.'};
- const its=S.items.filter(m).filter(i=>!isCab(i)||!(i.own||i.ownHub||i.ownWp||i.orig));let n=0;its.forEach(it=>{if(catI(it)!==disc||(it.sys||null)!==ns){it.disc=disc;it.sys=ns;n++}});syncOwned();return{ok:true,movidos:n}}
+ const its=S.items.filter(m).filter(i=>!isCab(i)||!(i.own||i.ownHub||i.ownWp||i.orig));let n=0;const mv=new Set();its.forEach(it=>{if(catI(it)!==disc||(it.sys||null)!==ns){it.disc=disc;it.sys=ns;n++;mv.add(uidOf(it))}});
+ /* o que nasceu do aparelho acompanha: ponto de automacao (ptDe) e emissor IR/NTL (irs) passam para o mesmo sistema de automacao */
+ if(disc==='au'&&mv.size){S.items.forEach(i=>{if(isCab(i))return;if(i.ptDe&&mv.has(i.ptDe)&&catI(i)==='au')i.sys=ns;if(mv.has(uidOf(i))&&i.irc==='ok')i.irs=ns})}
+ syncOwned();return{ok:true,movidos:n}}
 /* Excluir itens pelo Orcamento (mesmo seletor de itensMoverSistemaCore) com cascata: cabos do item somem (orfaos), pontos gerados (ptDe) somem e,
    se for fonte de audio (multizona/receiver/amplificador/PMR...), as caixas ligadas por cabo a ele somem com seus cabos. {simular:true} so devolve o plano. */
 function itensExcluirCore(sel,o){o=o||{};sel=sel||{};
