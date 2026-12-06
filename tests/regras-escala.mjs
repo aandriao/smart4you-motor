@@ -768,6 +768,28 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok infra de rede sugerida');
 }
 
+// origem do cabo dentro da central: fontes de audio primeiro; sugerido quando so ha uma
+{
+  const mm=createMotor(S);
+  const sv={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi,lib:S.lib,cfg:S.cfg};
+  const pr=(i,marca,modelo,desc,un)=>({i,marca,modelo,desc,un:un||'un',cat:'av',sis:'x',prod:1,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  const L=[pr(0,'- Cliente','Decoder TV a cabo','Instalação Decoder TV a cabo fornecido pelo cliente','serv'),pr(1,'AAT','PMR-11 G3','Multiroom 4 zonas'),pr(2,'Wave','Save Cable 1,5m','Cabo óptico 1,5m'),pr(3,'Absolute','NDS-AB22-KIT','Audio Extender Balun (ARC/Optico)'),pr(4,'JBL','CX','Caixa acústica embutir'),pr(5,'Cabo','CS','cabo de som','m')];
+  S.lib=L;S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.cfg={pe:'2.8',h1:'0.3',h2:'0.3',via:'teto',pd:'10',sb:'3'};
+  S.hubs=[{id:7,type:'CAV',n:3,pav:'Térreo',pt:[500,500]}];
+  S.items=[0,1,2,3,4].map(i=>({uid:'u'+i,p:L[i],qty:i===0?2:1,hub:7,amb:'CAV-3 · Térreo',disc:'av'}));
+  S.tmp=[[500,500],[700,500]];S.act=L[5];
+  const r=mm.finCore({act:L[5],amb:''});
+  assert.equal(r.escolherOrigem,true,JSON.stringify(r).slice(0,300));
+  assert.deepEqual(r.produtos.map(x=>x.label),['AAT PMR-11 G3'],JSON.stringify(r.produtos)); assert.equal(r.sugerido,'u1');
+  const r2=mm.finCore({act:{...L[5],i:6,modelo:'HDMI',desc:'cabo hdmi'},amb:''}); assert.ok(r2.produtos.some(x=>/Decoder/.test(x.label)));
+  assert.ok(r.produtos.every(x=>!/Cabo|Balun|Caixa|Extender|Cable/.test(x.label)),JSON.stringify(r.produtos));
+  // hub vence produto solto perto do clique
+  S.items.push({uid:'tv',p:L[0],qty:1,pt:[512,505],pav:'Térreo',amb:'Sala',disc:'av'});
+  assert.equal(mm.anchorAt([508,503]).k,'hub');
+  Object.assign(S,sv);
+  console.log('ok origem do cabo na central');
+}
+
 // TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
 {
   const mm=createMotor(S);
