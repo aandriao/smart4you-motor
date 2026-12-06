@@ -605,7 +605,7 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   const mm=createMotor(S);
   const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:1,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
   const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick,sup:S.sup};
-  S.lib=[mk(0,'- Cliente','TVLEDPAREDE','TV de parede','serv','av'),mk(1,'S','PTCAB10','ponto','pt','ti'),mk(2,'N','CAT06','cabo','m','ti')];
+  S.lib=[mk(0,'- Cliente','TVLEDPAREDE','TV de parede','serv','av'),mk(1,'S','PTCAB10','ponto','pt','ti'),mk(2,'N','CAT06','cabo','m','ti')];S.lib.forEach(p=>p.sis='x');
   S.cfg={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.pavs={'Térreo':{pl:0,lvl:0}};S.wps=[];S.pick={};S.sup=new Set();
   S.sys=[{id:14,disc:'av',name:'Dist'},{id:20,disc:'ti',name:'Rede Wi-Fi'},{id:21,disc:'ti',name:'Rede Cabeada'}];
   S.hubs=[{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
