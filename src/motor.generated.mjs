@@ -330,7 +330,7 @@ function findOwner(pt){let best=null,bd=32;
  S.items.forEach(i=>{if(isCab(i)||!i.pt)return;const d=Math.hypot(i.pt[0]-pt[0],i.pt[1]-pt[1]);if(d<bd){bd=d;best=i}});
  S.hubs.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});S.wps.forEach(h=>{const d=Math.hypot(h.pt[0]-pt[0],h.pt[1]-pt[1]);if(d<bd){bd=d;best=h}});return best}
 const cat06P=p=>!!p&&isM(p)&&/cat ?0?6a?\b/i.test((p.modelo||'')+' '+(p.desc||''));
-const ptSysIt=it=>{const ti=v=>v!=null&&S.sys.some(y=>y.id===v&&y.disc==='ti');if(ti(it.sys))return it.sys;if(it.ptsy===null||ti(it.ptsy))return it.ptsy;return ptSys(it.p)},
+const ptSysIt=it=>{const ti=v=>v!=null&&S.sys.some(y=>y.id===v&&y.disc==='ti'),wfSys=v=>S.sys.some(y=>y.id===v&&/wi-?fi/i.test(y.name||'')),ant=it.p&&(isWF(it.p)||isWT(it.p));if(ti(it.sys)&&(ant||!wfSys(it.sys)))return it.sys;/* aparelho que nao e antena nunca cai na rede Wi-Fi por heranca */if(it.ptsy!==undefined&&it.ptsy!==null&&!ant&&wfSys(it.ptsy))return ptSys(it.p);if(it.ptsy===null||ti(it.ptsy))return it.ptsy;return ptSys(it.p)},
  linkAmb=(o,lab)=>!o?lab:o.wp?(o.amb||lab):o.type&&!o.p?hubName(o)+' · '+o.pav:(o.amb||(lab+(o.pav?' · '+o.pav:'')));
 function cat06Fix(c){if(!c||!c.p||!cat06P(c.p))return false;let m=false;const d=catI(c);if(d!=='ti'&&d!=='av'){c.disc='ti';m=true}const dd=catI(c),x=c.sys?S.sys.find(y=>y.id===c.sys):null;if(c.sys&&(!x||x.disc!==dd)){c.sys=m?ptSys(c.p):null;m=true}return m}
 function cat06AjustarCore(){let lib=0,itens=0;S.lib.forEach(p=>{if(cat06P(p)&&p.cat!=='ti'&&p.cat!=='av'){p.cat='ti';lib++}});S.items.forEach(c=>{if(cat06Fix(c))itens++});return{ok:true,lib,itens}}

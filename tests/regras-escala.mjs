@@ -600,6 +600,22 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok pulsador IPM e SMT varal');
 }
 
+// pontos de rede de aparelho AV nunca caem no sistema Wi-Fi
+{
+  const mm=createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:1,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick,sup:S.sup};
+  S.lib=[mk(0,'- Cliente','TVLEDPAREDE','TV de parede','serv','av'),mk(1,'S','PTCAB10','ponto','pt','ti'),mk(2,'N','CAT06','cabo','m','ti')];
+  S.cfg={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.pavs={'Térreo':{pl:0,lvl:0}};S.wps=[];S.pick={};S.sup=new Set();
+  S.sys=[{id:14,disc:'av',name:'Dist'},{id:20,disc:'ti',name:'Rede Wi-Fi'},{id:21,disc:'ti',name:'Rede Cabeada'}];
+  S.hubs=[{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'tv',p:S.lib[0],pt:[200,0],pav:'Térreo',amb:'Sala',qty:1,disc:'ti',sys:20,ptc:'ok',ptp:1}];
+  const r=mm.budgetCore(S.items.concat(mm.linkItems())).rows.filter(x=>x.link);
+  assert.ok(r.length>0); assert.ok(r.every(x=>x.sys===21),JSON.stringify(r.map(x=>x.sys)));
+  Object.assign(S,sv);
+  console.log('ok ponto AV fora do Wi-Fi');
+}
+
 
 // programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
 {
