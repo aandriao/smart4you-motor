@@ -712,6 +712,25 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok aparelhos de AV ativos sao de rede');
 }
 
+// excluir pelo Orcamento com cascata
+{
+  const mm=createMotor(S);
+  const sv={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi};
+  S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.hubs=[];
+  const pr=(i,modelo,cat,un)=>({i,marca:'X',modelo,desc:modelo,un:un||'un',cat,sis:'x',prod:1,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  const mz=pr(0,'Multizona 8 canais','av'),cx=pr(1,'Caixa acústica embutir','av'),cb=pr(2,'Cabo de caixa 2x2,5','av','m'),tv=pr(3,'TV 55','av');
+  const mk=(uid,p,o)=>Object.assign({uid,p,qty:1,pt:[10,10],pav:'Térreo',amb:'Sala',disc:'av'},o||{});
+  const cab=(uid,orig,own)=>({uid,p:cb,qty:1,len:5,pts:[[0,0],[1,1]],orig,own,pav:'Térreo',amb:'Sala',disc:'av'});
+  const base=()=>{S.items=[mk('mz',mz),mk('c1',cx),mk('c2',cx),mk('tv',tv),cab('k1','mz','c1'),cab('k2','mz','c2'),cab('k3','tv','tv')];S.items[6].orig=null};
+  base();
+  let r=mm.itensExcluirCore({uids:['c1']},{simular:true}); assert.equal(r.plano.cabos,1); assert.equal(S.items.length,7); // simular nao muda
+  r=mm.itensExcluirCore({uids:['c1']}); assert.equal(S.items.filter(i=>i.uid==='c1'||i.uid==='k1').length,0); assert.ok(S.items.some(i=>i.uid==='mz')&&S.items.some(i=>i.uid==='c2'));
+  base(); r=mm.itensExcluirCore({uids:['mz']}); assert.deepEqual(S.items.map(i=>i.uid).sort(),['k3','tv'],JSON.stringify(r)); assert.deepEqual(r.plano.extras.length,2);
+  assert.ok(mm.itensExcluirCore({}).err);
+  Object.assign(S,sv);
+  console.log('ok excluir com cascata');
+}
+
 // PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
 {
   const mm=createMotor(S);
