@@ -1317,7 +1317,7 @@ function caboTrocarCore(sel,novo){const np=typeof novo==='number'?S.lib[novo]:no
  let troc=0;const rec=[];ms.forEach(c=>{if(!cabOk(np,c.dx||catI(c))){rec.push({uid:uidOf(c),motivo:'Disciplina diferente: o cabo é de '+(c.dx||catI(c))+' e o novo não pode ser usado nela.'});return}if(c.p===np)return;c.p=np;recCab(c);troc++});
  if(!troc&&rec.length)return{err:rec[0].motivo,recusados:rec};
  return{ok:true,trocados:troc,recusados:rec}}
-function moduloClasseCore(p){if(!p||isM(p)||/^serv/i.test(p.un||''))return null;const m=p.modelo||'';if(isNTL(p))return{classe:'ntl',padrao:'fora'};if(isCtrl(p))return{classe:'ctrl',padrao:'fora'};if(isIPM(p))return{classe:'ipm',padrao:'dentro'};if(/(^|[^a-z0-9])(drm\d*|sdm\d*|ps-?5)(?![a-z0-9])/i.test(m)&&p.cat==='au')return{classe:'dim',padrao:'dentro'};return null}
+function moduloClasseCore(p){if(!p||isM(p)||/^serv/i.test(p.un||''))return null;const m=p.modelo||'';if(isNTL(p))return{classe:'ntl',padrao:'fora'};if(isCtrl(p))return{classe:'ctrl',padrao:'fora'};if(isIPM(p))return{classe:'ipm',padrao:'dentro'};if(/(^|[^a-z0-9])(drm\d*|rdm\d*|sdm\d*|ps-?5)(?![a-z0-9])/i.test(m)&&p.cat==='au')return{classe:'dim',padrao:'dentro'};return null}
 const mqPos=(it)=>{const c=moduloClasseCore(it.p);return it.mq||(c&&c.padrao)||null};
 function moduloQuadroItemCore(it,pos){const qa=S.hubs.filter(h=>h.type==='QA');if(isCab(it))return{err:'Cabo não é módulo.'};const c=moduloClasseCore(it.p);if(!c)return{err:'Este produto não é módulo de quadro.'};
  if(pos==='dentro'){if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);if(h&&h.type==='QA'){it.mq='dentro';return{ok:true,pos}}}

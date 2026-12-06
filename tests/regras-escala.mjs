@@ -632,6 +632,13 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok pergunta automacao todos aparelhos');
 }
 
+{
+  const mm=createMotor(S);
+  const c=mm.moduloClasseCore({marca:'Scenario',modelo:'EB-RDM8',desc:'modulo rele',un:'un',cat:'au'});
+  assert.ok(c&&c.classe==='dim'&&c.padrao==='dentro',JSON.stringify(c));
+  console.log('ok RDM8 dentro do quadro');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {
