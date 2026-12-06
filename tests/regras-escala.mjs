@@ -808,6 +808,21 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok automacao QA de outro pavimento');
 }
 
+// cabo de subwoofer para subwoofer
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items};
+  const mk=(i,marca,modelo,desc,un)=>({i,marca,modelo,desc,un,prod:10,inst:5,prog:7,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'av',sym:'gen'});
+  S.lib=[mk(0,'X','SW10','subwoofer ativo','un'),mk(1,'X','Speaker 2x2,5','cabo speaker 2x2,5mm','m'),mk(2,'AQ','Black Lab 3,0m','Cabo para subwoofer 3,0m','peça'),mk(3,'AQ','Black Lab 5,0m','Cabo para subwoofer 5,0m','peça'),mk(4,'DMD','GS/3057 8,0M','Cabo Sub 8,0m','peça'),mk(5,'X','CX','caixa acústica','un')];
+  S.items=[{uid:'sw',p:S.lib[0],pt:[1,1],pav:'Térreo',amb:'Sala',qty:1,disc:'av'},{uid:'cx',p:S.lib[5],pt:[2,2],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}];
+  let o=mm.cabosDestinoCore('sw',4); assert.equal(o.tipo,'subwoofer'); assert.equal(o.opcoes.length,3); assert.ok(!o.opcoes.some(x=>x.pi===1));
+  assert.equal(o.opcoes.find(x=>x.sugerido).pi,3);
+  o=mm.cabosDestinoCore('sw',9); assert.equal(o.excedeu,true); assert.equal(o.opcoes.find(x=>x.sugerido).pi,4);
+  o=mm.cabosDestinoCore('cx',4); assert.equal(o.tipo,'padrao'); assert.deepEqual(o.opcoes.map(x=>x.pi),[1]);
+  Object.assign(S,sv);
+  console.log('ok cabo de subwoofer');
+}
+
 // TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
 {
   const mm=createMotor(S);
