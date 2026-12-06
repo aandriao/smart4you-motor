@@ -684,6 +684,46 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok ambientes lista fechada');
 }
 
+// AAT PMR-11 (multiroom) e' aparelho de rede: pergunta rede/PTCAB/CAT06 e automacao
+{
+  const mm=createMotor(S);
+  const sv={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi};
+  S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'CTI',n:1,pav:'Térreo',pt:[0,50]}];
+  const pmr={i:0,marca:'AAT',modelo:'PMR-11',desc:'Amplificador 4 zonas',un:'un',cat:'av',prod:1,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'};
+  S.items=[{uid:'pm',p:pmr,pt:[200,100],pav:'Térreo',amb:'Rack',qty:1,disc:'av'}];
+  assert.ok(mm.ptCls(pmr)==null);
+  assert.equal(mm.automacaoPendentesCore().length,1);
+  const rs=mm.redeSugerirAutoCore({cameras:false}); assert.ok(rs.ok,JSON.stringify(rs)); assert.ok((rs.pendentes||[]).length+(rs.aceitos||[]).length>=1,JSON.stringify(rs).slice(0,300));
+  Object.assign(S,sv);
+  console.log('ok PMR-11 aparelho de rede');
+}
+
+// PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
+{
+  const mm=createMotor(S);
+  const pgr={i:0,marca:'AAT',modelo:'PGR-11',desc:'Gerenciador de energia com controle de rede',un:'un',cat:'av',prod:1,inst:1,prog:1,cp:0,ci:0,cg:0,fo:'F',es:'',sym:'gen'};
+  const tv={...pgr,i:1,marca:'LG',modelo:'TV 55',desc:'televisor'};
+  const sup={...pgr,i:2,modelo:'Suporte PGR-11',desc:'suporte de parede'};
+  assert.equal(mm.cabeamentoAvOfertarCore(pgr),false); assert.equal(mm.cabeamentoAvOfertarCore(tv),true);
+  assert.equal(mm.cabeamentoAvOfertarCore({...pgr,i:3,modelo:'Nobreak 1500',desc:'nobreak'}),false);
+  assert.equal(mm.isNet?mm.isNet(pgr):true,true);
+  console.log('ok PGR energia');
+}
+
+{
+  const mm = createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'M','CAT06 UTP','cabo cat6','m','ti'),mk(1,'S4Y','PTCAB 1','ponto de rede','un','ti'),mk(2,'AAT','PGR-11','gerenciador de energia','un','av')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,ipNo:S.ipNo,ntlNo:S.ntlNo};
+  S.lib=L;S.cfg={};S.pavs={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.sys=[{id:1,disc:'ti',name:'Rede cabeada'}];S.ipNo={};S.ntlNo={};
+  S.hubs=[{id:1,type:'CTI',n:1,pav:'Térreo',pt:[0,0]}];
+  S.items=[{uid:'pg',p:L[2],pt:[200,100],pav:'Térreo',amb:'CAV',qty:1,disc:'av'}];
+  const r=mm.redeSugerirAutoCore(); assert.equal(r.aceitos.length,1,JSON.stringify(r)); assert.equal(r.aceitos[0].uid,'pg');
+  assert.ok(mm.linkItems().some(l=>l.p===L[0]),'CAT06 a partir da CTI');
+  Object.assign(S,sv);
+  console.log('ok PGR ganha ponto de rede');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {
