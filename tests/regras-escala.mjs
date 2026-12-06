@@ -639,6 +639,20 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok RDM8 dentro do quadro');
 }
 
+// programacao de item de TI/Cameras fica no sistema de TI (mesmo com produto de outra categoria)
+{
+  const mm=createMotor(S);
+  const sv={sys:S.sys,sid:S.sid,progSys:S.progSys};
+  S.sys=[{id:1,disc:'ti',name:'Cameras'},{id:2,disc:'au',name:'Controle AV'}];S.progSys={'*':2};
+  const mkp=(i,cat)=>({i,marca:'X',modelo:'CAM'+i,desc:'camera ip',un:'un',cat,sis:'x',prod:10,inst:5,prog:7,cp:0,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  const rows=mm.budgetCore([{p:mkp(1,'av'),qty:2,sys:1,amb:'Sala',disc:'av'},{p:mkp(2,'av'),qty:1,sys:null,amb:'Sala',disc:'av'}]).rows;
+  const r1=rows.find(r=>r.p.i===1),pg=rows.filter(r=>r.pg);
+  assert.equal(r1.c,14,'programacao fica na linha do sistema TI');
+  assert.equal(pg.length,1); assert.equal(pg[0].sys,2); // sem sistema continua indo para o sistema escolhido
+  Object.assign(S,sv);
+  console.log('ok programacao TI fica no sistema de TI');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {

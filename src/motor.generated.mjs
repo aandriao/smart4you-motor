@@ -447,7 +447,7 @@ function lab(p,t,k,c){cx.font='bold '+(13*k)+'px system-ui';const w=cx.measureTe
 const FM={},fornNorm=v=>{const t=String(v==null?'':v).replace(/\s+/g,' ').trim();if(!t)return 'Sem fornecedor';const k=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return FM[k]||(FM[k]=t)},
  EST=['PROJETO','CABEAMENTO','I. GROSSA','I. FINA'],estNorm=v=>{const t=String(v==null?'':v).trim();if(!t)return 'Sem estágio';const k=t.replace(/[\s.]/g,'').toUpperCase();return k==='IFINA'?'I. FINA':k==='IGROSSA'?'I. GROSSA':k==='CABEAMENTO'?'CABEAMENTO':k==='PROJETO'?'PROJETO':t.toUpperCase()},
  estIdx=e=>{const i=EST.indexOf(e);return i<0?99:i};
-const keepPg=d=>d==='au'||d==='ti';
+const keepPg=d=>d==='au'||d==='ti',keepPgR=r=>keepPg(r.d)||!!(r.sys&&S.sys.some(y=>y.id===r.sys&&y.disc==='ti'));
 const sysLbl=s=>s==='prog'?'Programação de itens de outras categorias':s==='inst'?'Instalação de aparelhos de AV e de controle IR':s?sysName(s):'Sem sistema';
 /* Núcleo do orçamento (sem tela): agrupa itens em linhas e calcula totais/subtotais */
 function budgetCore(AL){const g={};
@@ -456,7 +456,7 @@ function budgetCore(AL){const g={};
  const sidx=x=>x.sys==='prog'?10000:x.sys==='inst'?9998:x.sys?S.sys.findIndex(y=>y.id===x.sys):9999;
  const base=Object.values(g),pgR=[];
  base.forEach(r=>{const p=r.p;r.va=r.q*p.prod;r.b=r.qi*p.inst;r.cm=r.q*p.cp;r.ci=r.qi*p.ci;
-  if(keepPg(r.d)){r.c=r.qg*p.prog;r.cg=r.qg*p.cg;r.pgm=0}
+  if(keepPgR(r)){r.c=r.qg*p.prog;r.cg=r.qg*p.cg;r.pgm=0}
   else{r.c=0;r.cg=0;r.pgm=r.qg*p.prog;if(r.qg>0&&(p.prog>0||p.cg>0))pgR.push({p,d:'au',sys:progSysFor(r.d),amb:r.amb,pg:true,from:r.d,q:r.qg,qi:0,qg:r.qg,n:0,a:new Set(),va:0,b:0,cm:0,ci:0,c:r.qg*p.prog,cg:r.qg*p.cg})}});
  const igR=[];base.forEach(r=>{if(r.link||!isIRD(r.p)||!(r.b>0||r.ci>0))return;const tg=/\bsplit\b|ar condicionado/.test(txt(r.p))?'au':'av';if(r.d===tg)return;igR.push({p:r.p,d:tg,sys:'inst',amb:r.amb,pg:true,ig:true,from:r.d,q:r.qi,qi:r.qi,qg:0,n:0,a:new Set(),va:0,b:r.b,cm:0,ci:r.ci,c:0,cg:0});r.b=0;r.ci=0});
  const rows0=base.concat(pgR,igR).sort((a,b)=>(O[a.d]??3)-(O[b.d]??3)||sidx(a)-sidx(b)||(a.amb===''?1:0)-(b.amb===''?1:0)||a.amb.localeCompare(b.amb)||a.p.sis.localeCompare(b.p.sis)||a.p.modelo.localeCompare(b.p.modelo));
