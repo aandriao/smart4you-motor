@@ -1135,7 +1135,8 @@ const IRL='Cabeamento IR (QA → aparelhos via NTL)',IRE='Cabos IR AC-IRE-1-FE (
  irPos=it=>{if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='CAV'?{pos:h.pt,pav:h.pav}:null}return it.pt?{pos:it.pt,pav:it.pav||'Térreo'}:null},
  irEl=it=>isIRD(it.p)&&it.prog!==false&&!!irPos(it);
 function irCalc(it){const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
- const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA para o cabo IR.'};
+ let qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA para o cabo IR.'};
+ if(it.irQa!=null){const f=qa.filter(h=>h.id===+it.irQa);if(f.length)qa=f}
   if(!pxOf(L.pav))return{err:'Calibre a escala da planta deste pavimento para calcular o cabo.'};
  const cab=S.lib.find(p=>/cat ?0?5\b/i.test(p.modelo||'')&&!/^serv/i.test(p.un||''));if(!cab)return{err:'Cabo CAT05 não encontrado na planilha.'};
  const via=wpFor(it.amb,L.pav,'au'),ref=via?via.pt:L.pos;const c=nearCTI(qa,ref,L.pav),X=xLen(c.pt,c.pav,L.pos,L.pav,via,true);if(X.err)return{err:X.err};
@@ -1313,8 +1314,18 @@ function sistemaControleCore(tipo,pav){const re=tipo==='ac'?/controle.*ar.?condi
  if(!x)x=cand.find(c=>!pavs.some(v=>v&&nz2(c.name).includes(v)));
  if(x)return{sys:x,criado:false};
  const r=sistemaAdicionarCore('au',pav?base+' ('+pav+')':base);return r.err?{err:r.err}:{sys:r.sys,criado:true}}
+/* Quadros (QA) que podem receber o aparelho na automacao/NTL: do mesmo pavimento primeiro; sem quadro no pavimento, os de outros por proximidade (nivel e planta) */
+function automacaoQuadroOpcoesCore(uid){const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
+ const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA no projeto.',semQuadro:true,opcoes:[]};
+ const k=pk(L.pav),ntl=h=>S.items.filter(i=>isNTL(i.p)&&(i.hub===h.id||i.ntlFor===h.id)).reduce((a,i)=>a+(i.qty||1),0);
+ const op=qa.map(h=>{const niv=Math.abs(lvlOf(h.pav)-lvlOf(L.pav)),mesmo=pk(h.pav)===k,dp=Math.hypot(h.pt[0]-L.pos[0],h.pt[1]-L.pos[1]);return{qaId:h.id,nome:hubName(h),pavimento:h.pav,mesmoPavimento:mesmo,niveis:niv,ntls:ntl(h),_d:niv*1e6+dp}}).sort((a,b)=>a._d-b._d);
+ op.forEach((x,i)=>{x.sugerido=i===0;delete x._d});
+ const mesmoPav=op.some(x=>x.mesmoPavimento);
+ return{ok:true,pavimento:L.pav,semQuadroNoPavimento:!mesmoPav,atual:it.irQa!=null?+it.irQa:null,opcoes:op,
+  texto:mesmoPav?'':'Não há quadro de automação (QA) no pavimento '+L.pav+'. Escolha um QA de outro pavimento (o mais próximo vem primeiro).'}}
 function automacaoDefinirCore(uid,sim,o){o=o||{};const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};if(!automacaoPerguntarEl(it))return{err:'Este equipamento não entra na pergunta de automação.'};
  if(!sim){it.irc='no';delete it.irNtl;return{ok:true,automatizado:false}}
+ if(o.qa!=null){const h=S.hubs.find(x=>x.id===+o.qa&&x.type==='QA');if(!h)return{err:'Quadro de automação não encontrado.'};it.irQa=h.id}
  redeConfigPadraoCore();const ntl=o.ntl!==false;let r={};if(ntl){r=irCalc(it);if(r.err)return{err:r.err}}
  const ac=/\bsplit\b|ar condicionado/.test(txt(it.p)),pavIt=(irPos(it)||{}).pav||it.pav||'',sc=ntl?sistemaControleCore(ac?'ac':'av',pavIt):null;if(sc&&sc.err)return{err:sc.err};
  let ponto=null;if(it.pt&&!it.ptAut){const q=ptCore2('au',it.pt,{amb:it.amb,hubPav:it.pav});if(q.err)return{err:q.err};q.item.qty=it.qty||1;q.item.ptDe=uidOf(it);it.ptAut=uidOf(q.item);ponto=q.item.p.modelo}

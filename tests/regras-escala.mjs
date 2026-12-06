@@ -790,6 +790,24 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok origem do cabo na central');
 }
 
+// automacao: sem QA no pavimento oferece QA de outro pavimento
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,sid:S.sid,pavs:S.pavs,wps:S.wps,pick:S.pick,mqPref:S.mqPref,ipNo:S.ipNo,ntlNo:S.ntlNo};
+  const mk=(i,marca,modelo,desc,un,cat)=>({i,marca,modelo,desc,un,prod:10,inst:5,prog:7,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const L=[mk(0,'M','CAT05 UTP','cabo cat5','m','au'),mk(1,'S4Y','PTAUTOM 1','ponto','un','au'),mk(2,'Scenario','EB-NTL1','netlink','un','au'),mk(3,'LG','TV 55','televisor smart tv','un','av'),mk(4,'Scenario','AC-IRE-1-FE','emissor ir','un','au')];
+  S.lib=L;S.cfg={};S.sys=[];S.sid=0;S.pick={};S.mqPref={};S.wps=[];S.ipNo={};S.ntlNo={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:null,lvl:0},'Superior':{pl:0,reg:null,shaft:null,lvl:1},'Cobertura':{pl:0,reg:null,shaft:null,lvl:2}};
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'QA',n:2,pav:'Cobertura',pt:[0,0]}];
+  S.items=[{uid:'tv',p:L[3],pt:[250,150],pav:'Superior',amb:'Sala',qty:1,disc:'av'},{uid:'n',p:L[2],qty:1,hub:2,amb:'x',disc:'au'}];
+  const o=mm.automacaoQuadroOpcoesCore('tv'); assert.equal(o.ok,true,JSON.stringify(o)); assert.equal(o.semQuadroNoPavimento,true);
+  assert.equal(o.opcoes.length,2); assert.equal(o.opcoes.find(x=>x.qaId===2).ntls,1); assert.ok(o.texto.includes('Superior'));
+  const r=mm.automacaoDefinirCore('tv',true,{qa:2}); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(S.items[0].irQa,2); assert.equal(r.central.includes('QA-2'),true,JSON.stringify(r));
+  assert.ok(mm.automacaoDefinirCore('tv',true,{qa:99}).err);
+  Object.assign(S,sv);
+  console.log('ok automacao QA de outro pavimento');
+}
+
 // TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
 {
   const mm=createMotor(S);
