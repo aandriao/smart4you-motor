@@ -550,6 +550,19 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok varal de keypads');
 }
 
+// central mais proxima respeita a prumada (nao a linha reta entre pavimentos)
+{
+  const mm=createMotor(S);
+  const mk=(i,modelo,un,cat)=>({i,marca:'M',modelo,desc:'',un,prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick};
+  S.lib=[mk(0,'CAT06','m','ti'),mk(1,'CAT05','m','au')];S.cfg={};S.sys=[];S.wps=[];S.pick={};S.items=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:[1000,0],lvl:0},'Superior':{pl:0,reg:null,shaft:[1000,0],lvl:1},'Cobertura':{pl:0,reg:null,shaft:[1000,0],lvl:2}};
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Superior',pt:[0,0]},{id:2,type:'CTI',n:1,pav:'Térreo',pt:[100,0]},{id:3,type:'CTI',n:2,pav:'Cobertura',pt:[1000,100]}];
+  const cq=mm.computeLinks().L.find(l=>l.kind==='cq'); assert.ok(cq); assert.equal(cq.a.id,3,'deveria escolher a CTI pela prumada');
+  Object.assign(S,sv);
+  console.log('ok central mais proxima pela prumada');
+}
+
 
 // programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
 {

@@ -1063,8 +1063,13 @@ const ENERGIA=/\bpgr-?\d+|gerenciador de energia|condicionador de energia|power 
  isNet=p=>!isM(p)&&!isCam(p)&&(!/^serv/i.test(p.un||'')||/cliente/i.test(p.marca||''))&&(ENERGIA_REDE.test(txt(p))&&!/suporte|cabo|rack|kit|licen[cç]a/.test(txt(p))||NET_INC.test(txt(p))&&!NET_EXC.test(txt(p)));
 /* O produto de A/V recebe a oferta de cabo de audio/video? Equipamento de energia nao */
 function cabeamentoAvOfertarCore(p){return !!p&&p.cat==='av'&&!isM(p)&&!/^serv/i.test(p.un||'')&&!ENERGIA.test(txt(p))}
-function nearCTI(ct,pt,pav){const k=pk(pav),same=ct.filter(c=>pk(c.pav)===k);let pool=same;if(!pool.length){let m=1e9;ct.forEach(c=>{m=Math.min(m,Math.abs(lvlOf(c.pav)-lvlOf(pav)))});pool=ct.filter(c=>Math.abs(lvlOf(c.pav)-lvlOf(pav))===m)}
- let best=null,bd=1e18;pool.forEach(c=>{const d=plOf(c.pav)===plOf(pav)?Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1]):0;if(d<bd){bd=d;best=c}});return best}
+/* Central mais proxima pelo caminho real do cabo: mesmo pavimento em linha reta ortogonal; outro pavimento passa PELA PRUMADA do pavimento de origem e do de destino (mais subida/descida). Sem prumada definida, recai na distancia direta (mesma planta) */
+function nearCTI(ct,pt,pav){const k=pk(pav),same=ct.filter(c=>pk(c.pav)===k);if(same.length){let best=null,bd=1e18;same.forEach(c=>{const d=plOf(c.pav)===plOf(pav)?Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1]):0;if(d<bd){bd=d;best=c}});return best}
+ const fl=+$('#flH').value||3,dm=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]),ra=pavRec(pav),ha=ra&&ra.shaft,sa=pxOf(pav)||1;let best=null,bd=1e18;
+ ct.forEach(c=>{const rb=pavRec(c.pav),hb=rb&&rb.shaft,sb=pxOf(c.pav)||1,niv=Math.max(1,Math.abs(lvlOf(c.pav)-lvlOf(pav)));let h;
+  if(ha&&hb)h=dm(pt,ha)/sa+dm(hb,c.pt)/sb;
+  else if(plOf(c.pav)===plOf(pav))h=Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1])/sa;else h=0;
+  const d=(ha&&hb?0:1e6)+h+niv*fl;if(d<bd){bd=d;best=c}});return best}
 function computeLinks0(){
  const out={L:[],warn:[]},qa=S.hubs.filter(h=>h.type==='QA').sort((x,y)=>lvlOf(x.pav)-lvlOf(y.pav)),ct=S.hubs.filter(h=>h.type==='CTI'),wset=new Set();
  const qs={disc:'au',sys:+$('#qaSys').value||null},hubH=+$('#hubH').value||0,devH=+$('#devH').value||0,T=h=>({pt:h.pt,pav:h.pav,label:hubName(h),h:hubH});
