@@ -768,6 +768,23 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok infra de rede sugerida');
 }
 
+// TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
+{
+  const mm=createMotor(S);
+  const tv={i:0,marca:'- Cliente',modelo:'TVLEDPAREDE',desc:'TV LED fornecida pelo cliente para instalação em parede/painel',un:'serv',cat:'av',prod:0,inst:1,prog:0,cp:0,ci:0,cg:0,fo:'S',es:'',sym:'tv'};
+  const dec={...tv,i:1,modelo:'Decoder TV a cabo',desc:'Instalação Decoder TV a cabo fornecido pelo cliente (somente decoders originais)'};
+  const svc={...tv,i:2,marca:'S4Y',modelo:'Instalação de suporte',desc:'Instalação de suporte de TV',sym:'sup'};
+  assert.equal(mm.isNet(tv),true); assert.equal(mm.isAVN(tv),true);
+  assert.equal(mm.isNet(dec),true);
+  assert.equal(mm.isNet(svc),false);
+  const sv2={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi,lib:S.lib};
+  S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.lib=[tv,dec];S.hubs=[{id:2,type:'CTI',n:1,pav:'Térreo',pt:[0,50]}];
+  S.items=[{uid:'t1',p:tv,pt:[200,100],pav:'Térreo',amb:'Lareira',qty:1,disc:'av'}];
+  const rs=mm.redeSugerirAutoCore({cameras:false}); assert.equal((rs.aceitos||[]).length+(rs.pendentes||[]).length,1,JSON.stringify(rs).slice(0,300));
+  Object.assign(S,sv2);
+  console.log('ok TV do cliente e' + "' aparelho de rede");
+}
+
 // PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
 {
   const mm=createMotor(S);
