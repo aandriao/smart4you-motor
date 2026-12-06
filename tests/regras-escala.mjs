@@ -594,7 +594,10 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   assert.equal(por('k1').length,1); assert.equal(por('k1')[0].a.id===undefined,true);
   assert.deepEqual(por('k1')[0].a.pt,[1000,0]); assert.deepEqual(por('k2')[0].a.pt,[1000,0]); // so QA com IPM-36 (pool)
   assert.equal(por('k1')[0].p.modelo,'CAT05');
-  assert.equal(por('s1').length+por('s2').length,2);
+  assert.deepEqual(por('s1')[0].a.pt,[1000,0]); assert.deepEqual(por('s2')[0].a.pt,[1000,0]); // sensor burro: estrela direta no QA com IPM-36
+  S.lib.push(mk(6,'Scenario','ACS-SMT','sensor SMT IP','un','au')); S.items.push({uid:'m1',p:S.lib[6],pt:[200,200],pav:'Térreo',qty:1,disc:'au'},{uid:'m2',p:S.lib[6],pt:[260,200],pav:'Térreo',qty:1,disc:'au'});
+  const kk2=mm.computeLinks().L.filter(l=>l.kind==='kk'),pm=u=>kk2.filter(l=>l.own.uid===u);
+  assert.equal(pm('m1').length+pm('m2').length,2); assert.ok(pm('m1').concat(pm('m2')).some(l=>!(l.a.pt[0]===1000&&l.a.pt[1]===0)||l.a.pt[0]===200||l.a.pt[0]===260),'SMT IP em varal'); // um elo parte do outro SMT
   const x=mm.ipPlan?mm.ipPlan():null; if(x){const m=Object.values(x.m)[0]; assert.equal(m.D,(1+3)+(1+2+1),JSON.stringify(m.D));}
   Object.assign(S,sv);
   console.log('ok pulsador IPM e SMT varal');

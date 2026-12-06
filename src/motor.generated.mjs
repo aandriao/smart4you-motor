@@ -123,7 +123,13 @@ function projItem(){const P=S.proj,lp=pjLib();if(!P.on||!lp||S.sup.has('||'+lp.i
  return{p,qty:1,link:true,prj:true,disc:'',sys:null,amb:'Projeto executivo',sub:'prj',inst:false,prog:false}}
 const pk=n=>String(n||'Térreo').toLowerCase().trim(),pavKey=n=>Object.keys(S.pavs).find(x=>pk(x)===pk(n)),pavRec=n=>{const k=pavKey(n);return k?S.pavs[k]:null},
  plOf=n=>{const r=pavRec(n);return r&&S.plans[r.pl]?r.pl:0},pxOf=n=>S.plans[plOf(n)].pxm||0,
- lvlOf=n=>{const k=pavKey(n);if(!k)return 0;const r=S.pavs[k];return r.lvl!==null&&r.lvl!==undefined&&r.lvl!==''&&!isNaN(+r.lvl)?+r.lvl:Object.keys(S.pavs).indexOf(k)},
+ lvlOf=n=>{const k=pavKey(n);if(!k)return 0;const ks=Object.keys(S.pavs),ok=v=>v!==null&&v!==undefined&&v!==''&&!isNaN(+v);
+  /* nivel manual vale quando informado; os pavimentos sem nivel seguem a ordem pelo nome (subsolo<terreo<superior<2o<...<cobertura) deslocada pelo nivel manual de referencia (ex.: Terreo=1 e os demais vazios => Superior=2, Cobertura=3) */
+  if(ok(S.pavs[k].lvl)&&ks.every(x=>ok(S.pavs[x].lvl)))return+S.pavs[k].lvl;
+  const nm=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),rk=x=>{const t=nm(x);let m;if(/subsolo|garagem inferior/.test(t))return-((m=/(\d)/.exec(t))?+m[1]:1);if(/terreo|^pav\.? ?0/.test(t))return 0;if((m=/(\d+)\s*(?:o|º|°|\.)?\s*(?:pav|andar|piso)/.exec(t)))return+m[1];if(/^sup|primeiro/.test(t))return 1;if(/segundo/.test(t))return 2;if(/terceiro/.test(t))return 3;if(/cobertura|terraco|atico|rooftop/.test(t))return 'top';return null},
+   R=ks.map(rk),known=R.filter(v=>typeof v==='number'),top=(known.length?Math.max(...known):0)+1,i=ks.indexOf(k),v=R[i];
+  const er=R.map((q,j)=>q==='top'?top:q!==null?q:j),j0=ks.findIndex(x=>ok(S.pavs[x].lvl)),off=j0>=0?+S.pavs[ks[j0]].lvl-er[j0]:0;
+  return ok(S.pavs[k].lvl)?+S.pavs[k].lvl:er[i]+off},
  lvlD=(a,b)=>pk(a)===pk(b)?0:Math.max(1,Math.abs(lvlOf(a)-lvlOf(b))),
  plIt=it=>it.pts?(it.pl||0):plOf(it.pav),inPl=it=>(it.pt||it.pts)?plIt(it)===S.pi:true;
 function pavAt(p){let best=null,ba=1e18;Object.keys(S.pavs).forEach(n=>{const r=S.pavs[n];if(r.pl!==S.pi||!r.reg)return;const[x0,y0,x1,y1]=r.reg;if(p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1){const a=(x1-x0)*(y1-y0);if(a<ba){ba=a;best=n}}});return best}
@@ -542,7 +548,7 @@ function computeLinks0(){
   const pav=it.pav||'Térreo',tg={pt:it.pt,pav,label:it.p.modelo+' ('+pav+')',h:devH,wp:wpFor(it.amb,pav,'ti')},c=nearCTI(ct,tg.wp?tg.wp.pt:it.pt,pav);if(!c){noCTI+=it.qty||1;return}
   pairs.push([c,tg,it.qty||1,'dev',['ti'],{disc:'ti',sys:it.sys||null},it])});
  if(noCTI)out.warn.push('Sem central de TI (CTI) para alimentar '+noCTI+' aparelho(s) de rede (receivers, TVs, Apple TV, streamers, multizonas, DVDs, videogames, câmeras).');
- {const pulL=S.items.filter(i=>i.pt&&!i.hub&&isPul(i.p));
+ {const pulL=S.items.filter(i=>i.pt&&!i.hub&&(isPul(i.p)||isSB(i.p)));
   /* pulsadores: cabo CAT05 DIRETO de cada um ate o QA com IPM-36 mais proximo (pela prumada) */
   if(pulL.length){const qIP=qa.filter(h=>S.items.some(i=>isIPM(i.p)&&(i.hub===h.id||i.ipFor===h.id))),pool=qIP.length?qIP:qa;
    pulL.forEach(i=>{if(!pool.length){out.warn.push('Sem quadro de automação (QA) para ligar o pulsador '+i.p.modelo+' à IPM-36.');return}const pv=i.pav||'Térreo',q=nearCTI(pool,i.pt,pv);
@@ -662,10 +668,12 @@ const isIPM=p=>!isM(p)&&/ipm-?36/i.test(p.modelo||''),
  pulSensor=p=>/sensor|presen[cç]a/i.test((p.modelo||'')+' '+(p.desc||''))&&!/sem sensor/i.test((p.modelo||'')+' '+(p.desc||'')),
  pulCh=p=>{const t=pulTeclas(p);return t?1+t+(pulSensor(p)?1:0):0},
  isPul=p=>!isM(p)&&!/^serv/i.test(p.un||'')&&(pulTeclas(p)>0||/^pul\d?$/.test(p.sym||'')),
- isSMT=p=>!isM(p)&&/ac-?mov-?teto/i.test(p.modelo||'');
+ /* SMT (IP): varal CAT05 como os keypads. Sensor "burro" (AC-MOV-TETO e qualquer sensor sem IP): contato seco, 2 canais da IPM-36, cabo CAT05 direto ao QA (nao pode ser varal) */
+ isSMT=p=>!isM(p)&&!/^serv/i.test(p.un||'')&&/\bsmt\b/i.test((p.modelo||'')+' '+(p.desc||''))&&!/ac-?mov-?teto/i.test(p.modelo||''),
+ isSB=p=>{if(isM(p)||/^serv/i.test(p.un||'')||isCam(p)||pulTeclas(p)>0||isSMT(p))return false;const t=(p.modelo||'')+' '+(p.desc||'');if(/ac-?mov-?teto/i.test(p.modelo||''))return true;return /sensor/i.test(t)&&!/suporte|cabo|base|kit de montagem|wi-?fi|zigbee|infinet|sem fio|wireless|\bip\b|poe|c[âa]mera/i.test(t)};
 function ipQA(it){if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='QA'?{qa:h}:{skip:true}}if(!it.pt)return{skip:true};const q=S.hubs.filter(h=>h.type==='QA');if(!q.length)return{err:'Sem QA no projeto para o módulo IPM-36 de '+it.p.modelo+'.'};return{qa:nearCTI(q,it.pt,it.pav||'Térreo')}}
 function ipPlan(){const m={},warn=new Set();
- S.items.forEach(it=>{const q=it.qty||1,pe=isPers(it.p),pu=pulCh(it.p),sm=isSMT(it.p),ch=pe?3*q:pu?pu*q:0;/* sensor SMT liga em varal CAT05 (nao usa canal da IPM-36) */if(!ch)return;const w=ipQA(it);if(w.err){warn.add(w.err);return}if(w.skip)return;
+ S.items.forEach(it=>{const q=it.qty||1,pe=isPers(it.p),pu=pulCh(it.p),sm=isSB(it.p),ch=pe?3*q:pu?pu*q:sm?2*q:0;if(!ch)return;const w=ipQA(it);if(w.err){warn.add(w.err);return}if(w.skip)return;
   const x=m[w.qa.id]=m[w.qa.id]||{qa:w.qa,D:0,pe:0,pu:0,sm:0,have:0,need:0,add:0};x.D+=ch;if(pe)x.pe+=q;else if(pu)x.pu+=ch;else x.sm+=q});
  Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isIPM(i.p)&&(i.hub===x.qa.id||i.ipFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.ceil(x.D/36);x.add=Math.max(x.need-x.have,0)});
  return{m,warn:[...warn]}}
