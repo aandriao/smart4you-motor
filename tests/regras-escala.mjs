@@ -698,6 +698,20 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok PMR-11 aparelho de rede');
 }
 
+// todo aparelho ativo de A/V e' de rede; passivos (caixa acustica, suporte) nao
+{
+  const mm=createMotor(S);
+  const sv={items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,plans:S.plans,pi:S.pi};
+  S.sys=[];S.sid=0;S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.hubs=[{id:2,type:'CTI',n:1,pav:'Térreo',pt:[0,50]}];
+  const nm=['Decoder Sky HD','Amplificador Denon 7 canais','Soundbar Sonos','Projetor Epson','Processador Trinnov','Caixa acústica embutir JBL','Suporte de parede para TV','Cabo HDMI 5m'];
+  S.items=nm.map((n,i)=>({uid:'q'+i,p:{i,marca:'X',modelo:n,desc:n,un:i===7?'m':'un',cat:'av',prod:1,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'},pt:[10+i*30,10],pav:'Térreo',amb:'Sala',qty:1,disc:'av'}));
+  const rs=mm.redeSugerirAutoCore({cameras:false});
+  const n=(rs.pendentes||[]).length+(rs.aceitos||[]).length;
+  assert.equal(n,5,JSON.stringify(rs).slice(0,400));
+  Object.assign(S,sv);
+  console.log('ok aparelhos de AV ativos sao de rede');
+}
+
 // PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
 {
   const mm=createMotor(S);

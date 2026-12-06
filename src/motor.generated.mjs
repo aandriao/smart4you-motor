@@ -505,8 +505,8 @@ function centralPosicionarCore(tipo,p,pavTexto,o){o=o||{};
  const r=placePavCore(p,pavTexto,!!o.forcar);if(r.err)return r;const pav=r.pav;
  if(tipo==='QA'&&S.hubs.filter(h=>h.type==='QA'&&h.pav.toLowerCase()===pav.toLowerCase()).length>=3)return{err:'Limite de 3 quadros de automação (QA) no pavimento “'+pav+'”.'};
  const h={id:++S.hid,type:tipo,n:++S.hseq[tipo],pav,pt:p};S.hubs.push(h);return{ok:true,hub:h,nome:hubName(h),pav,novoPav:r.novo}}
-const NET_INC=/receiver|\bpmr-?\d+|multi-?room|mutiroom|multi-?zona|multizona|apple tv|stream|dvd|blu-?ray|video ?game|videogame|playstation|xbox|c[âa]mera|camera|\btv\b|televis/,
- NET_EXC=/suporte|pedestal|backbox|flap|lift|bracket|cabo|conversor|controle|antena|decoder|extensor|moldura|tela de|keypad|placa de parede|gravador|injetor|\bnvr\b|\bdvr\b|amplificador para tv/;
+const NET_INC=/amplificador|processador|pr[eé]-?amp|projetor|soundbar|\bplayer\b|decoder|matri[zx]|\bdac\b|servidor de m[ií]dia|receiver|\bpmr-?\d+|multi-?room|mutiroom|multi-?zona|multizona|apple tv|stream|dvd|blu-?ray|video ?game|videogame|playstation|xbox|c[âa]mera|camera|\btv\b|televis/,
+ NET_EXC=/suporte|pedestal|backbox|flap|lift|bracket|cabo|conversor|controle|antena|caixa ac[uú]stica|subwoofer|alto-?falante|speaker|sistema de som|tela de|extensor|moldura|tela de|keypad|placa de parede|gravador|injetor|\bnvr\b|\bdvr\b|amplificador para tv/;
 const ENERGIA=/\bpgr-?\d+|gerenciador de energia|condicionador de energia|power ?conditioner|filtro de linha|no-?break|nobreak|estabilizador|regulador de tens|protetor de surto|dps\b/,ENERGIA_REDE=/\bpgr-?\d+|gerenciador de energia|condicionador de energia|power ?conditioner/,
  isNet=p=>!isM(p)&&!isCam(p)&&!/^serv/i.test(p.un||'')&&(ENERGIA_REDE.test(txt(p))&&!/suporte|cabo|rack|kit|licen[cç]a/.test(txt(p))||NET_INC.test(txt(p))&&!NET_EXC.test(txt(p)));
 /* O produto de A/V recebe a oferta de cabo de audio/video? Equipamento de energia nao */
@@ -545,7 +545,7 @@ function computeLinks0(){
   const pc=(kind==='qq'||kind==='kk')&&cab5?cab5:cab,t6=cat06P(pc);out.L.push({a,b,n,kind,cats:t6&&cats.includes('au')?['ti']:cats,src:t6&&src.disc==='au'?{disc:'ti',sys:ptSys()}:src,own,via:b.wp,len,vert,tot,per,qty:per*n,p:pc,man:mn,sub:kind==='kk'?'kk':undefined})});
  wset.forEach(w=>out.warn.push(w));return out}
 const PTL='Cabeamento dos pontos de rede',WFL='Cabeamento das antenas Wi-Fi de parede',WTL='Cabeamento das antenas Wi-Fi de teto',CML='Cabeamento das câmeras',CMP='Pontos de rede das câmeras',AVL='Cabeamento dos aparelhos de áudio e vídeo',AVP='Pontos de rede dos aparelhos de áudio e vídeo',
- isAVN=p=>isNet(p)&&(/\btv\b|televis|receiver|\bpmr-?\d+|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|stream|apple ?tv/.test(txt(p))||ENERGIA_REDE.test(txt(p))),
+ isAVN=p=>isNet(p)&&(/\btv\b|televis|amplificador|processador|pr[eé]-?amp|projetor|soundbar|\bplayer\b|decoder|matri[zx]|\bdac\b|servidor de m[ií]dia|receiver|\bpmr-?\d+|multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|stream|apple ?tv/.test(txt(p))||ENERGIA_REDE.test(txt(p))),
  isCam=p=>/c[aâ]mera/i.test(p.modelo||'')&&/cliente/i.test(p.marca||''),
  isWF=p=>/wi-?fi ?parede/i.test((p.modelo||'')+' '+(p.desc||'')),isWT=p=>/wi-?fi ?teto/i.test((p.modelo||'')+' '+(p.desc||'')),
  isPT=p=>isWF(p)||isWT(p)||isCam(p)||/ptcab|pt ?ti ?\d|ponto de cabeamento estruturado|smart4you ?pt/i.test((p.modelo||'')+' '+(p.desc||'')+' '+(p.marca||'')),
