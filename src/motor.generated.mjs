@@ -534,8 +534,9 @@ function computeLinks0(){
   pairs.push([c,tg,it.qty,'dev',['ti',it.p.cat],{disc:catI(it),sys:it.sys||null},it])});
  if(noCTI)out.warn.push('Sem central de TI (CTI) para alimentar '+noCTI+' aparelho(s) de rede (receivers, TVs, Apple TV, streamers, multizonas, DVDs, videogames, câmeras).');
  {const kps=S.items.filter(i=>i.pt&&!i.hub&&isKP(i.p)),byP={};kps.forEach(i=>{(byP[pk(i.pav)]=byP[pk(i.pav)]||[]).push(i)});
-  Object.values(byP).forEach(g=>{if(g.length<2)return;const R0=ptRules(),H=R0.inI,pav=g[0].pav,q0=qa.length?nearCTI(qa,g[0].pt,pav):null,d=(x,y)=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1]);
+  Object.values(byP).forEach(g=>{const R0=ptRules(),H=R0.inI,pav=g[0].pav,q0=qa.length?nearCTI(qa,g[0].pt,pav):null,d=(x,y)=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1]);
    let cur=g[0];if(q0&&plOf(q0.pav)===plOf(pav)){let bd=1e18;g.forEach(i=>{const e=d(i.pt,q0.pt);if(e<bd){bd=e;cur=i}})}
+   if(q0)pairs.push([{pt:q0.pt,pav:q0.pav,h:hubH},{pt:cur.pt,pav:cur.pav,label:cur.p.modelo,h:H},1,'kk',['au'],{disc:'au',sys:cur.sys||null},cur]);else out.warn.push('Sem quadro de automação (QA) para iniciar o varal de keypads em '+pav+'.');
    const left=g.filter(i=>i!==cur);while(left.length){let bi=0,bd=1e18;left.forEach((i,k)=>{const e=d(i.pt,cur.pt);if(e<bd){bd=e;bi=k}});const nx=left.splice(bi,1)[0];
     pairs.push([{pt:cur.pt,pav:cur.pav,h:H},{pt:nx.pt,pav:nx.pav,label:nx.p.modelo,h:H},1,'kk',['au'],{disc:'au',sys:nx.sys||null},nx]);cur=nx}})}
  if(!pairs.length)return out;

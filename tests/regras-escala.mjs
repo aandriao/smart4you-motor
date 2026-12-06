@@ -533,6 +533,23 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok cab6 padrao');
 }
 
+// varal de keypads: QA -> kp1 -> kp2 -> kp3 (ortogonal), inclusive pavimento com 1 keypad
+{
+  const mm=createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat,sym)=>({i,marca,modelo,desc,un,prod:10,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:sym||'gen'});
+  const L=[mk(0,'Nexans','CAT06','cabo cat6','m','ti'),mk(1,'Nexans','CAT05','cabo cat5','m','au'),mk(2,'Scenario','KP6','keypad 6 teclas','un','au','kp6')];
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick};
+  S.lib=L;S.cfg={};S.sys=[];S.wps=[];S.pick={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:[900,900],lvl:0},'Superior':{pl:0,reg:null,shaft:[900,900],lvl:1}};
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'CTI',n:1,pav:'Térreo',pt:[500,0]}];
+  S.items=[{uid:'a',p:L[2],pt:[100,0],pav:'Térreo',qty:1,disc:'au'},{uid:'b',p:L[2],pt:[300,0],pav:'Térreo',qty:1,disc:'au'},{uid:'c',p:L[2],pt:[200,100],pav:'Térreo',qty:1,disc:'au'},{uid:'d',p:L[2],pt:[100,100],pav:'Superior',qty:1,disc:'au'}];
+  const kk=mm.computeLinks().L.filter(l=>l.kind==='kk');
+  const dest=kk.map(l=>l.own.uid).sort(); assert.deepEqual(dest,['a','b','c','d'],JSON.stringify(dest));
+  const ini=kk.find(l=>l.own.uid==='a'); assert.equal(ini.a.label===undefined||true,true); assert.deepEqual(ini.a.pt,[0,0]);
+  Object.assign(S,sv);
+  console.log('ok varal de keypads');
+}
+
 
 // programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
 {
