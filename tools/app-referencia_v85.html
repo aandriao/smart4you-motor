@@ -1379,6 +1379,25 @@ function itensExcluirCore(sel,o){o=o||{};sel=sel||{};
   texto:'Excluir '+[...set].reduce((a,i)=>a+(i.qty||1),0)+' item(ns) e '+cab.size+' cabo(s)'+([...set].some(i=>!base.includes(i))?' (inclui itens ligados a ele: '+[...new Set([...set].filter(i=>!base.includes(i)).map(nome))].join(', ')+')':'')+'.'};
  if(o.simular)return{ok:true,simulado:true,plano};
  S.items=S.items.filter(i=>!set.has(i)&&!cab.has(i));syncOwned();return{ok:true,plano}}
+/* Tipo do produto para troca por equivalente (mesma categoria funcional): as ligacoes continuam validas */
+const TIPOS_PROD=[['cabo-hdmi',/hdmi/,1],['cabo-cat',/cat ?[56]|utp|u\/utp|f\/utp|rj-?45/,1],['cabo-coax',/coaxial|rg-?(6|59)/,1],['cabo-som',/som|[aá]udio|caixa|2x\d|speaker|falante|afwd|pp ?2x/,1],['cabo-eletrico',/el[eé]trico|pp ?\d|flex[ií]vel|\d ?mm/,1],
+ ['multizona',/multi-?zona|multizona|multi-?r?room|multirroom|mutiroom|\bpmr-?\d+/],['receiver',/receiver/],['amplificador',/amplificador|pr[eé]-?amp|processador/],['caixa-acustica',/caixa ac[uú]stica|caixa de som|alto-?falante|\bspeaker\b|arandela de som|embutir/],['subwoofer',/subwoofer/],['soundbar',/soundbar|sound ?bar/],
+ ['tv',/\btv\b|televis|\bpainel\b/],['apple-tv',/apple ?tv/],['decoder',/decoder/],['player',/\bdvd\b|blu-?ray|\bplayer\b|streamer/],['projetor',/projetor/],['matriz',/matri[zx]/],['camera',/c[âa]mera|camera/],['wifi-teto',/wi-?fi ?teto/],['wifi-parede',/wi-?fi ?parede/],['switch',/switch/],['nvr',/\bnvr\b|\bdvr\b|gravador/],['suporte',/suporte|bracket|pedestal/]];
+function tipoProdutoCore(p){if(!p)return null;const t=txt(p),cabo=/^m(etros?)?$/i.test(p.un||'')||/^cabo/.test(t.trim())||/\bcabo\b/.test(t)&&/^m/i.test(p.un||'');
+ for(const[k,re,c]of TIPOS_PROD){if(!!c!==cabo)continue;if(re.test(t))return k}
+ return(cabo?'cabo-':'')+(p.cat||'x')+(p.sym&&!cabo?':'+p.sym:'')}
+function produtosMesmoTipoCore(pi){const p=S.lib.find(x=>x.i===+pi);if(!p)return{err:'Produto não encontrado.'};const k=tipoProdutoCore(p),cab=k.startsWith('cabo');
+ const l=S.lib.filter(x=>x.i!==p.i&&tipoProdutoCore(x)===k&&(!cab||(x.cat===p.cat||true))).map(x=>({i:x.i,marca:x.marca,modelo:x.modelo,desc:x.desc,un:x.un,cat:x.cat,preco:x.prod}));
+ return{ok:true,tipo:k,atual:{i:p.i,marca:p.marca,modelo:p.modelo},opcoes:l}}
+/* Troca o produto dos itens por outro do mesmo tipo, sem excluir nada: cabos e ligacoes ficam; cabos trocados sao recalculados */
+function itensTrocarProdutoCore(sel,novoPi,o){o=o||{};sel=sel||{};const np=S.lib.find(x=>x.i===+novoPi);if(!np)return{err:'Produto novo não encontrado.'};
+ if(sel.disc===undefined&&sel.sys===undefined&&sel.pi===undefined&&sel.amb===undefined&&sel.uids===undefined)return{err:'Diga quais itens trocar.'};
+ const m=it=>(sel.disc===undefined||catI(it)===sel.disc)&&(sel.sys===undefined||(it.sys||null)===(sel.sys==null?null:+sel.sys))&&(sel.pi===undefined||String(it.p.i)===String(sel.pi))&&(sel.amb===undefined||(it.amb||'')===sel.amb)&&(sel.uids===undefined||sel.uids.includes(uidOf(it)));
+ const its=S.items.filter(m);if(!its.length)return{err:'Nenhum item encontrado.'};
+ const kn=tipoProdutoCore(np),ruins=its.filter(i=>tipoProdutoCore(i.p)!==kn);
+ if(ruins.length&&!o.forcar)return{err:'Só dá para trocar por um produto do mesmo tipo ('+tipoProdutoCore(ruins[0].p)+'). O novo é '+kn+'.',tipoAtual:tipoProdutoCore(ruins[0].p),tipoNovo:kn};
+ its.forEach(it=>{it.p=np;if(isCab(it))recCab(it);else if(it.pt)it.sym=np.sym});syncOwned();
+ return{ok:true,trocados:its.length,novo:(np.marca?np.marca+' ':'')+np.modelo}}
 function progSysFor(d){const m=S.progSys||{},v=m[d]!==undefined?m[d]:m['*'];const x=v?S.sys.find(y=>y.id===+v&&y.disc==='au'):null;return x?x.id:'prog'}
 function programacaoSistemaDefinirCore(d,sysId){if(!d)return{err:'Diga a disciplina de origem (ex.: av, ti, el) ou * para todas.'};S.progSys=S.progSys||{};
  if(sysId==null||sysId===''){delete S.progSys[d];return{ok:true,sistema:null}}

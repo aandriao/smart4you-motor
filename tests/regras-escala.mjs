@@ -731,6 +731,25 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok excluir com cascata');
 }
 
+// trocar por produto do mesmo tipo
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid};
+  const pr=(i,marca,modelo,desc,cat,un)=>({i,marca,modelo,desc,un:un||'un',cat,sis:'x',prod:10+i,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  S.lib=[pr(0,'A','MZ-8','Multizona 8 canais','av'),pr(1,'B','PMR-11','Amplificador multiroom','av'),pr(2,'C','CX1','Caixa acústica embutir','av'),pr(3,'D','CX2','Caixa de som 6"','av'),pr(4,'E','Cabo Som 2x2,5','cabo de som','av','m'),pr(5,'F','Cabo Som 2x4','cabo de caixa acústica','av','m'),pr(6,'G','Cabo HDMI','cabo hdmi','av','m'),pr(7,'H','TV 55','televisor','av')];
+  S.sys=[];S.sid=0;S.hubs=[];
+  S.items=[{uid:'mz',p:S.lib[0],qty:1,pt:[1,1],pav:'Térreo',amb:'Rack',disc:'av'},{uid:'cx',p:S.lib[2],qty:2,pt:[2,2],pav:'Térreo',amb:'Sala',disc:'av'},{uid:'cb',p:S.lib[4],qty:5,len:4,vert:0,pts:[[0,0],[1,1]],orig:'mz',own:'cx',pav:'Térreo',amb:'Sala',disc:'av',pl:0}];
+  assert.deepEqual(mm.produtosMesmoTipoCore(0).opcoes.map(o=>o.i),[1]);
+  assert.deepEqual(mm.produtosMesmoTipoCore(2).opcoes.map(o=>o.i),[3]);
+  assert.deepEqual(mm.produtosMesmoTipoCore(4).opcoes.map(o=>o.i),[5]);
+  assert.ok(mm.itensTrocarProdutoCore({uids:['cx']},0).err); // caixa por multizona: nao
+  let r=mm.itensTrocarProdutoCore({uids:['cx']},3); assert.equal(r.ok,true); assert.equal(S.items.length,3); assert.equal(S.items[1].p.i,3); assert.ok(S.items.some(i=>i.uid==='cb'));
+  r=mm.itensTrocarProdutoCore({uids:['mz']},1); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(S.items.length,3); // ligacoes ficam
+  r=mm.itensTrocarProdutoCore({uids:['cb']},5); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(S.items.find(i=>i.uid==='cb').p.i,5);
+  Object.assign(S,sv);
+  console.log('ok trocar por mesmo tipo');
+}
+
 // PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
 {
   const mm=createMotor(S);
