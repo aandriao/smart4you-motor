@@ -579,6 +579,27 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok ponto de rede gera cabo');
 }
 
+// pulsadores direto na IPM-36 (CAT05); canais; SMT em varal
+{
+  const mm=createMotor(S);
+  const mk=(i,marca,modelo,desc,un,cat,sym)=>({i,marca,modelo,desc,un,prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:sym||'gen'});
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick};
+  S.lib=[mk(0,'N','CAT06','cabo cat6','m','ti'),mk(1,'N','CAT05','cabo cat5','m','au'),mk(2,'Scenario','KPULS3','pulsador 3 teclas','un','au','pul3'),mk(3,'Scenario','KPULS2-S','pulsador 2 teclas com sensor de presença','un','au','pul2'),mk(4,'Scenario','IPM-36','modulo','un','au'),mk(5,'Scenario','AC-MOV-TETO','sensor smt','un','au')];
+  S.cfg={};S.sys=[];S.wps=[];S.pick={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;S.pavs={'Térreo':{pl:0,reg:null,shaft:null,lvl:0}};
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Térreo',pt:[0,0]},{id:2,type:'QA',n:2,pav:'Térreo',pt:[1000,0]}];
+  S.items=[{uid:'ip',p:S.lib[4],qty:1,hub:2,ipFor:2,disc:'au'},{uid:'k1',p:S.lib[2],pt:[900,0],pav:'Térreo',qty:1,disc:'au'},{uid:'k2',p:S.lib[3],pt:[100,0],pav:'Térreo',qty:1,disc:'au'},
+   {uid:'s1',p:S.lib[5],pt:[100,50],pav:'Térreo',qty:1,disc:'au'},{uid:'s2',p:S.lib[5],pt:[300,50],pav:'Térreo',qty:1,disc:'au'}];
+  const kk=mm.computeLinks().L.filter(l=>l.kind==='kk');
+  const por=u=>kk.filter(l=>l.own.uid===u);
+  assert.equal(por('k1').length,1); assert.equal(por('k1')[0].a.id===undefined,true);
+  assert.deepEqual(por('k1')[0].a.pt,[1000,0]); assert.deepEqual(por('k2')[0].a.pt,[1000,0]); // so QA com IPM-36 (pool)
+  assert.equal(por('k1')[0].p.modelo,'CAT05');
+  assert.equal(por('s1').length+por('s2').length,2);
+  const x=mm.ipPlan?mm.ipPlan():null; if(x){const m=Object.values(x.m)[0]; assert.equal(m.D,(1+3)+(1+2+1),JSON.stringify(m.D));}
+  Object.assign(S,sv);
+  console.log('ok pulsador IPM e SMT varal');
+}
+
 
 // programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
 {

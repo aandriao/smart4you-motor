@@ -542,7 +542,12 @@ function computeLinks0(){
   const pav=it.pav||'Térreo',tg={pt:it.pt,pav,label:it.p.modelo+' ('+pav+')',h:devH,wp:wpFor(it.amb,pav,'ti')},c=nearCTI(ct,tg.wp?tg.wp.pt:it.pt,pav);if(!c){noCTI+=it.qty||1;return}
   pairs.push([c,tg,it.qty||1,'dev',['ti'],{disc:'ti',sys:it.sys||null},it])});
  if(noCTI)out.warn.push('Sem central de TI (CTI) para alimentar '+noCTI+' aparelho(s) de rede (receivers, TVs, Apple TV, streamers, multizonas, DVDs, videogames, câmeras).');
- {const kps=S.items.filter(i=>i.pt&&!i.hub&&isKP(i.p)),byP={};kps.forEach(i=>{(byP[pk(i.pav)]=byP[pk(i.pav)]||[]).push(i)});
+ {const pulL=S.items.filter(i=>i.pt&&!i.hub&&isPul(i.p));
+  /* pulsadores: cabo CAT05 DIRETO de cada um ate o QA com IPM-36 mais proximo (pela prumada) */
+  if(pulL.length){const qIP=qa.filter(h=>S.items.some(i=>isIPM(i.p)&&(i.hub===h.id||i.ipFor===h.id))),pool=qIP.length?qIP:qa;
+   pulL.forEach(i=>{if(!pool.length){out.warn.push('Sem quadro de automação (QA) para ligar o pulsador '+i.p.modelo+' à IPM-36.');return}const pv=i.pav||'Térreo',q=nearCTI(pool,i.pt,pv);
+    pairs.push([{pt:q.pt,pav:q.pav,h:hubH},{pt:i.pt,pav:pv,label:i.p.modelo,h:devH},i.qty||1,'kk',['au'],{disc:'au',sys:i.sys||null},i])})}
+  const kps=S.items.filter(i=>i.pt&&!i.hub&&((isKP(i.p)&&!isPul(i.p))||isSMT(i.p))),byP={};kps.forEach(i=>{const kk=(isSMT(i.p)?'s|':'k|')+pk(i.pav);(byP[kk]=byP[kk]||[]).push(i)});
   Object.values(byP).forEach(g=>{const R0=ptRules(),H=R0.inI,pav=g[0].pav,q0=qa.length?nearCTI(qa,g[0].pt,pav):null,d=(x,y)=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1]);
    let cur=g[0];if(q0&&plOf(q0.pav)===plOf(pav)){let bd=1e18;g.forEach(i=>{const e=d(i.pt,q0.pt);if(e<bd){bd=e;cur=i}})}
    if(q0)pairs.push([{pt:q0.pt,pav:q0.pav,h:hubH},{pt:cur.pt,pav:cur.pav,label:cur.p.modelo,h:H},1,'kk',['au'],{disc:'au',sys:cur.sys||null},cur]);else out.warn.push('Sem quadro de automação (QA) para iniciar o varal de keypads em '+pav+'.');
@@ -652,11 +657,15 @@ const linkItems=()=>{const L=computeLinks().L.filter(l=>!S.sup.has(l.src.disc+'|
 const ptCount=()=>S.items.filter(i=>/ptcab/i.test(i.p.modelo||'')).reduce((a,i)=>a+i.qty,0)+S.items.filter(i=>isCamIt(i)&&i.ptc==='ok'&&i.ptp!==undefined).reduce((a,i)=>a+(i.qty||1),0)+netSrc().filter(dvOk).reduce((a,s)=>a+s.n,0);
 const isIPM=p=>!isM(p)&&/ipm-?36/i.test(p.modelo||''),
  isPers=p=>/cliente/i.test(p.marca||'')&&/persiana|cortina/.test(txt(p)),
- pulCh=p=>{if(isM(p)||/^serv/i.test(p.un||''))return 0;const m=/kpuls?([23])/i.exec(p.modelo||'')||/(\d) (?:teclas|acionamentos)/i.exec(p.desc||'');return m&&/pul[sz]?ador|pusador|kpul/i.test((p.modelo||'')+' '+(p.desc||''))?+m[1]:0},
+ pulTeclas=p=>{if(isM(p)||/^serv/i.test(p.un||''))return 0;const m=/kpuls?([1-9])/i.exec(p.modelo||'')||/(\d) (?:teclas|acionamentos|bot[õo]es)/i.exec(p.desc||'');return m&&/pul[sz]?ador|pusador|kpul/i.test((p.modelo||'')+' '+(p.desc||''))?+m[1]:0},
+ /* pulsador na IPM-36 (contato seco): 1 canal de alimentacao + 1 por tecla + 1 do sensor de presenca se embutido */
+ pulSensor=p=>/sensor|presen[cç]a/i.test((p.modelo||'')+' '+(p.desc||''))&&!/sem sensor/i.test((p.modelo||'')+' '+(p.desc||'')),
+ pulCh=p=>{const t=pulTeclas(p);return t?1+t+(pulSensor(p)?1:0):0},
+ isPul=p=>!isM(p)&&!/^serv/i.test(p.un||'')&&(pulTeclas(p)>0||/^pul\d?$/.test(p.sym||'')),
  isSMT=p=>!isM(p)&&/ac-?mov-?teto/i.test(p.modelo||'');
 function ipQA(it){if(it.hub){const h=S.hubs.find(x=>x.id===it.hub);return h&&h.type==='QA'?{qa:h}:{skip:true}}if(!it.pt)return{skip:true};const q=S.hubs.filter(h=>h.type==='QA');if(!q.length)return{err:'Sem QA no projeto para o módulo IPM-36 de '+it.p.modelo+'.'};return{qa:nearCTI(q,it.pt,it.pav||'Térreo')}}
 function ipPlan(){const m={},warn=new Set();
- S.items.forEach(it=>{const q=it.qty||1,pe=isPers(it.p),pu=pulCh(it.p),sm=isSMT(it.p),ch=pe?3*q:pu?pu*q:sm?q:0;if(!ch)return;const w=ipQA(it);if(w.err){warn.add(w.err);return}if(w.skip)return;
+ S.items.forEach(it=>{const q=it.qty||1,pe=isPers(it.p),pu=pulCh(it.p),sm=isSMT(it.p),ch=pe?3*q:pu?pu*q:0;/* sensor SMT liga em varal CAT05 (nao usa canal da IPM-36) */if(!ch)return;const w=ipQA(it);if(w.err){warn.add(w.err);return}if(w.skip)return;
   const x=m[w.qa.id]=m[w.qa.id]||{qa:w.qa,D:0,pe:0,pu:0,sm:0,have:0,need:0,add:0};x.D+=ch;if(pe)x.pe+=q;else if(pu)x.pu+=ch;else x.sm+=q});
  Object.values(m).forEach(x=>{x.have=S.items.filter(i=>isIPM(i.p)&&(i.hub===x.qa.id||i.ipFor===x.qa.id)).reduce((a,i)=>a+(i.qty||1),0);x.need=Math.ceil(x.D/36);x.add=Math.max(x.need-x.have,0)});
  return{m,warn:[...warn]}}
