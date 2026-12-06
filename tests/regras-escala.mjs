@@ -750,6 +750,24 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok trocar por mesmo tipo');
 }
 
+// roteador e switch sugeridos quando faltam
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid};
+  const pr=(i,marca,modelo,desc,cat,prod)=>({i,marca,modelo,desc,un:'un',cat,sis:'x',prod,inst:1,prog:1,cp:1,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  S.lib=[pr(0,'LG','TV 55','televisor','av',100),pr(1,'Sky','HD','Decoder de TV a cabo','av',50),pr(2,'Ubiquiti','USW-8','Switch 8 portas','ti',300),pr(3,'Ubiquiti','USW-24','Switch 24 portas','ti',900),pr(4,'Mikrotik','RB','Roteador gigabit','ti',200)];
+  S.sys=[];S.sid=0;S.hubs=[];
+  S.items=[{uid:'a',p:S.lib[0],qty:10,pt:[1,1],pav:'Térreo',amb:'Sala',disc:'av'},{uid:'b',p:S.lib[1],qty:5,pt:[2,2],pav:'Térreo',amb:'Sala',disc:'av'}];
+  let r=mm.redeInfraSugerirCore(); assert.equal(r.portas,15,JSON.stringify(r));
+  assert.deepEqual(r.itens.map(x=>x.tipo),['roteador','switch']); assert.equal(r.itens[1].opcoes[0].i,3); // 8 portas nao atende 15
+  S.items.push({uid:'s',p:S.lib[3],qty:1,hub:1,amb:'x',disc:'ti'},{uid:'r',p:S.lib[4],qty:1,hub:1,amb:'x',disc:'ti'});
+  r=mm.redeInfraSugerirCore(); assert.deepEqual(r.itens,[]);
+  S.items=[{uid:'s',p:S.lib[2],qty:1,hub:1,amb:'x',disc:'ti'},{uid:'a',p:S.lib[0],qty:10,pt:[1,1],pav:'Térreo',amb:'Sala',disc:'av'}];
+  r=mm.redeInfraSugerirCore(); assert.deepEqual(r.itens.map(x=>x.tipo),['roteador','switch']); // 8 portas < 10
+  Object.assign(S,sv);
+  console.log('ok infra de rede sugerida');
+}
+
 // PGR-11 (gerenciador de energia): sem oferta de cabo A/V; entra na rede cabeada como TV/receiver
 {
   const mm=createMotor(S);
