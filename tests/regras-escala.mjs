@@ -653,6 +653,22 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok programacao TI fica no sistema de TI');
 }
 
+// produto da lista direto na central
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,pick:S.pick};
+  const mk=(i,modelo,desc,cat)=>({i,marca:'S',modelo,desc,un:'un',cat,sis:'x',prod:10,inst:5,prog:7,cp:0,ci:0,cg:0,fo:'F',es:'',sym:'gen'});
+  S.lib=[mk(0,'EB-RDM8','modulo','au'),mk(1,'TV 55','televisor','av')];S.items=[];S.sys=[];S.sid=0;S.pick={};
+  S.hubs=[{id:7,type:'QA',n:2,pav:'Superior',pt:[0,0]}];
+  let r=mm.produtoNaCentralCore(0,7,{qtd:2}); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(r.compativel,true);
+  assert.equal(S.items.length,1); assert.equal(S.items[0].hub,7); assert.equal(S.items[0].qty,2); assert.ok(!S.items[0].pt);
+  r=mm.produtoNaCentralCore(0,7,{qtd:1}); assert.equal(S.items.length,1); assert.equal(S.items[0].qty,3); // soma no existente
+  r=mm.produtoNaCentralCore(1,7); assert.equal(r.compativel,false); // TV em QA: o chamador avisa
+  assert.ok(mm.produtoNaCentralCore(99,7).err);
+  Object.assign(S,sv);
+  console.log('ok produto direto na central');
+}
+
 
 // cabos impostos pelo sistema (tracejados): trocar a marca/modelo por ligacao ou por grupo
 {
