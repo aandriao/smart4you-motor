@@ -823,6 +823,25 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok cabo de subwoofer');
 }
 
+// sistema de automacao escolhido pelo usuario
+{
+  const mm=createMotor(S);
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,sys:S.sys,sid:S.sid,pick:S.pick,cfg:S.cfg,pavs:S.pavs,plans:S.plans,pi:S.pi,wps:S.wps};
+  const mk=(i,marca,modelo,desc,un)=>({i,marca,modelo,desc,un,prod:10,inst:5,prog:7,cp:1,ci:0,cg:0,fo:'F',es:'',cat:'au',sym:'gen'});
+  S.lib=[mk(0,'M','CAT05 UTP','cabo cat5','m'),mk(1,'S4Y','PTAUTOM 1','ponto','un'),mk(2,'Scenario','EB-NTL1','netlink','un'),mk(3,'LG','TV 55','televisor smart tv','un'),mk(4,'Scenario','AC-IRE-1-FE','emissor ir','un')];
+  S.cfg={};S.sid=10;S.pick={};S.wps=[];S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:null,lvl:0},'Superior':{pl:0,reg:null,shaft:null,lvl:1}};
+  S.sys=[{id:1,disc:'au',name:'Controle de Áudio e Vídeo (Térreo)'},{id:2,disc:'au',name:'Controle de Ar Condicionado (Superior)'}];
+  S.hubs=[{id:1,type:'QA',n:1,pav:'Superior',pt:[0,0]}];
+  S.items=[{uid:'tv',p:S.lib[3],pt:[250,150],pav:'Superior',amb:'Suíte Master',qty:1,disc:'av'},{uid:'n',p:S.lib[2],qty:1,hub:1,amb:'x',disc:'au'}];
+  const o=mm.automacaoSistemaOpcoesCore('tv'); assert.equal(o.ok,true); assert.equal(o.opcoes.length,2); assert.equal(o.pavimento,'Superior');
+  const r=mm.automacaoDefinirCore('tv',true,{sys:2}); assert.equal(r.ok,true,JSON.stringify(r)); assert.equal(S.items[0].irs,2);
+  assert.ok(mm.automacaoDefinirCore('tv',true,{sys:99}).err);
+  const r2=mm.automacaoDefinirCore('tv',true,{novoSistema:'Suítes (Superior)'}); assert.equal(r2.ok,true,JSON.stringify(r2)); assert.ok(S.sys.some(x=>x.name==='Suítes (Superior)'&&x.disc==='au'));
+  Object.assign(S,sv);
+  console.log('ok sistema de automacao escolhido');
+}
+
 // TV/decoder fornecidos pelo cliente (marca '- Cliente', unidade 'serv') tambem precisam de rede
 {
   const mm=createMotor(S);
