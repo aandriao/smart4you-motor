@@ -518,11 +518,11 @@ const ENERGIA=/\bpgr-?\d+|gerenciador de energia|condicionador de energia|power 
 function cabeamentoAvOfertarCore(p){return !!p&&p.cat==='av'&&!isM(p)&&!/^serv/i.test(p.un||'')&&!ENERGIA.test(txt(p))}
 /* Central mais proxima pelo caminho real do cabo: mesmo pavimento em linha reta ortogonal; outro pavimento passa PELA PRUMADA do pavimento de origem e do de destino (mais subida/descida). Sem prumada definida, recai na distancia direta (mesma planta) */
 function nearCTI(ct,pt,pav){const k=pk(pav),same=ct.filter(c=>pk(c.pav)===k);if(same.length){let best=null,bd=1e18;same.forEach(c=>{const d=plOf(c.pav)===plOf(pav)?Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1]):0;if(d<bd){bd=d;best=c}});return best}
- const fl=+$('#flH').value||3,dm=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]),ra=pavRec(pav),ha=ra&&ra.shaft,sa=pxOf(pav)||1;let best=null,bd=1e18;
- ct.forEach(c=>{const rb=pavRec(c.pav),hb=rb&&rb.shaft,sb=pxOf(c.pav)||1,niv=Math.max(1,Math.abs(lvlOf(c.pav)-lvlOf(pav)));let h;
-  if(ha&&hb)h=dm(pt,ha)/sa+dm(hb,c.pt)/sb;
-  else if(plOf(c.pav)===plOf(pav))h=Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1])/sa;else h=0;
-  const d=(ha&&hb?0:1e6)+h+niv*fl;if(d<bd){bd=d;best=c}});return best}
+ let best=null,bd=1e18;ct.forEach(c=>{const d=custoCaminho(pt,pav,c);if(d<bd){bd=d;best=c}});return best}
+/* custo (m) do caminho do cabo ate a central c: prumada de cada pavimento + subida/descida; sem prumada, penaliza e usa a distancia direta */
+function custoCaminho(pt,pav,c){const fl=+$('#flH').value||3,dm=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]),ra=pavRec(pav),ha=ra&&ra.shaft,sa=pxOf(pav)||1,rb=pavRec(c.pav),hb=rb&&rb.shaft,sb=pxOf(c.pav)||1,niv=Math.max(1,Math.abs(lvlOf(c.pav)-lvlOf(pav)));let h;
+ if(ha&&hb)h=dm(pt,ha)/sa+dm(hb,c.pt)/sb;else if(plOf(c.pav)===plOf(pav))h=Math.hypot(c.pt[0]-pt[0],c.pt[1]-pt[1])/sa;else h=0;
+ return(ha&&hb?0:1e6)+h+niv*fl}
 function computeLinks0(){
  const out={L:[],warn:[]},qa=S.hubs.filter(h=>h.type==='QA').sort((x,y)=>lvlOf(x.pav)-lvlOf(y.pav)),ct=S.hubs.filter(h=>h.type==='CTI'),wset=new Set();
  const qs={disc:'au',sys:+$('#qaSys').value||null},hubH=+$('#hubH').value||0,devH=+$('#devH').value||0,T=h=>({pt:h.pt,pav:h.pav,label:hubName(h),h:hubH});
@@ -537,6 +537,10 @@ function computeLinks0(){
   else return;
   const c=nearCTI(ct,tg.wp?tg.wp.pt:pt,pav);if(!c){noCTI+=it.qty;return}
   pairs.push([c,tg,it.qty,'dev',['ti',it.p.cat],{disc:catI(it),sys:it.sys||null},it])});
+ /* ponto de rede (PTCAB) lancado no croqui: cabo CAT06 ate a CTI mais proxima (pela prumada), exceto se ja tem cabo desenhado ou se pertence a um aparelho (o aparelho ja gera o cabo) */
+ S.items.forEach(it=>{if(isCab(it)||it.hub||!it.pt||ptCls(it.p)!=='ti'||it.ptDe)return;const u=uidOf(it);if(S.items.some(c=>isCab(c)&&(c.own===u||c.orig===u)))return;
+  const pav=it.pav||'Térreo',tg={pt:it.pt,pav,label:it.p.modelo+' ('+pav+')',h:devH,wp:wpFor(it.amb,pav,'ti')},c=nearCTI(ct,tg.wp?tg.wp.pt:it.pt,pav);if(!c){noCTI+=it.qty||1;return}
+  pairs.push([c,tg,it.qty||1,'dev',['ti'],{disc:'ti',sys:it.sys||null},it])});
  if(noCTI)out.warn.push('Sem central de TI (CTI) para alimentar '+noCTI+' aparelho(s) de rede (receivers, TVs, Apple TV, streamers, multizonas, DVDs, videogames, câmeras).');
  {const kps=S.items.filter(i=>i.pt&&!i.hub&&isKP(i.p)),byP={};kps.forEach(i=>{(byP[pk(i.pav)]=byP[pk(i.pav)]||[]).push(i)});
   Object.values(byP).forEach(g=>{const R0=ptRules(),H=R0.inI,pav=g[0].pav,q0=qa.length?nearCTI(qa,g[0].pt,pav):null,d=(x,y)=>Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1]);
@@ -717,7 +721,7 @@ function automacaoSistemaOpcoesCore(uid){const it=S.items.find(i=>i.uid===uid);i
 function automacaoQuadroOpcoesCore(uid){const it=S.items.find(i=>i.uid===uid);if(!it)return{err:'Equipamento não encontrado.'};const L=irPos(it);if(!L)return{err:'Aparelho fora da planta.'};
  const qa=S.hubs.filter(h=>h.type==='QA');if(!qa.length)return{err:'Sem quadro de automação (QA): posicione um QA no projeto.',semQuadro:true,opcoes:[]};
  const k=pk(L.pav),ntl=h=>S.items.filter(i=>isNTL(i.p)&&(i.hub===h.id||i.ntlFor===h.id)).reduce((a,i)=>a+(i.qty||1),0);
- const op=qa.map(h=>{const niv=Math.abs(lvlOf(h.pav)-lvlOf(L.pav)),mesmo=pk(h.pav)===k,dp=Math.hypot(h.pt[0]-L.pos[0],h.pt[1]-L.pos[1]);return{qaId:h.id,nome:hubName(h),pavimento:h.pav,mesmoPavimento:mesmo,niveis:niv,ntls:ntl(h),_d:niv*1e6+dp}}).sort((a,b)=>a._d-b._d);
+ const op=qa.map(h=>{const niv=Math.abs(lvlOf(h.pav)-lvlOf(L.pav)),mesmo=pk(h.pav)===k,dp=mesmo?Math.hypot(h.pt[0]-L.pos[0],h.pt[1]-L.pos[1])/(pxOf(L.pav)||1):custoCaminho(L.pos,L.pav,h);return{qaId:h.id,nome:hubName(h),pavimento:h.pav,mesmoPavimento:mesmo,niveis:niv,ntls:ntl(h),_d:(mesmo?0:1e7)+dp}}).sort((a,b)=>a._d-b._d);
  op.forEach((x,i)=>{x.sugerido=i===0;delete x._d});
  const mesmoPav=op.some(x=>x.mesmoPavimento);
  return{ok:true,pavimento:L.pav,semQuadroNoPavimento:!mesmoPav,atual:it.irQa!=null?+it.irQa:null,opcoes:op,

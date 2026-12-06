@@ -563,6 +563,22 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok central mais proxima pela prumada');
 }
 
+// ponto de rede lancado gera cabo CAT06 ate a CTI mais proxima
+{
+  const mm=createMotor(S);
+  const mk=(i,modelo,un,cat)=>({i,marca:'M',modelo,desc:'',un,prod:1,inst:0,prog:0,cp:1,ci:0,cg:0,fo:'F',es:'',cat,sym:'gen'});
+  const sv={lib:S.lib,items:S.items,hubs:S.hubs,plans:S.plans,pi:S.pi,cfg:S.cfg,sys:S.sys,pavs:S.pavs,wps:S.wps,pick:S.pick};
+  S.lib=[mk(0,'Nexans CAT06','m','ti'),mk(1,'PTCAB10','pt','ti')];S.cfg={};S.sys=[];S.wps=[];S.pick={};S.plans=[{label:'P',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:null,lvl:0}};S.hubs=[{id:2,type:'CTI',n:1,pav:'Térreo',pt:[500,0]}];
+  S.items=[{uid:'pt',p:S.lib[1],pt:[100,0],pav:'Térreo',amb:'Sala',qty:1,disc:'ti'},{uid:'pt2',p:S.lib[1],pt:[300,0],pav:'Térreo',qty:1,disc:'ti',ptDe:'x'}];
+  const L=mm.computeLinks().L.filter(l=>l.kind==='dev'); assert.equal(L.length,1,JSON.stringify(L.map(l=>l.own&&l.own.uid)));
+  assert.equal(L[0].own.uid,'pt'); assert.equal(L[0].p.modelo,'Nexans CAT06'); assert.ok(L[0].len>7.9&&L[0].len<8.1);
+  S.items.push({uid:'cab',p:S.lib[0],pts:[[100,0],[500,0]],orig:'x',own:'pt',len:8,vert:0,qty:9,disc:'ti'});
+  assert.equal(mm.computeLinks().L.filter(l=>l.kind==='dev').length,0);
+  Object.assign(S,sv);
+  console.log('ok ponto de rede gera cabo');
+}
+
 
 // programacao de AV: vai para um sistema de automacao criado pelo usuario (nao para o grupo fixo e sem edicao)
 {
