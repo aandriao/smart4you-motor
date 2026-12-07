@@ -1050,4 +1050,18 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok renomear pavimento');
 }
 
+// pavimento automatico segue a planta ativa
+{
+  const sv={items:S.items,hubs:S.hubs,pavs:S.pavs,plans:S.plans,pi:S.pi};
+  S.plans=[{label:'Planta 1',img:null,pxm:50},{label:'Planta 2',img:null,pxm:50}];S.items=[];S.hubs=[];
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:null,lvl:1},'Superior':{pl:1,reg:null,shaft:null,lvl:2}};
+  S.pi=1;let r=M.placePavCore([5,5],'');t('automatico na planta 2 cai no Superior, nao no Terreo',r.pav==='Superior'&&!r.err);
+  r=M.placePavCore([5,5],'Térreo');t('pavimento digitado de outra planta continua recusado',!!r.err);
+  r=M.placePavCore([5,5],'Térreo',true);t('forcar pavimento de outra planta ainda recusa',!!r.err);
+  S.pi=0;r=M.placePavCore([5,5],'');t('automatico na planta 1 cai no Terreo',r.pav==='Térreo');
+  S.pavs={};r=M.placePavCore([5,5],'');t('sem pavimentos: Terreo novo',r.pav==='Térreo'&&r.novo);
+  Object.assign(S,sv);
+  console.log('ok pavimento automatico');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
