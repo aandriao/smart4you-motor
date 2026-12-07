@@ -1064,4 +1064,19 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok pavimento automatico');
 }
 
+// recortar folha com varios pavimentos
+{
+  const sv={items:S.items,hubs:S.hubs,pavs:S.pavs,plans:S.plans,pi:S.pi,wps:S.wps};
+  S.plans=[{label:'Folha',img:null,pxm:50}];S.pi=0;S.items=[];S.hubs=[];S.wps=[];
+  S.pavs={'Térreo':{pl:0,reg:[0,0,500,400],shaft:[100,100],lvl:1},'Superior':{pl:0,reg:[500,0,1000,400],shaft:[600,150],lvl:2},'Cobertura':{pl:0,reg:null,shaft:null,lvl:3}};
+  const r=M.pavRecortarCore();
+  t('recorte cria uma planta por pavimento',r.ok&&r.planos.length===2&&S.plans.length===3&&S.plans[2].label==='Superior'&&S.plans[2].pxm===50&&S.pavs['Superior'].pl===2&&S.pavs['Térreo'].pl===1&&S.pavs['Cobertura'].pl===0);
+  t('recorte desloca a prumada e limpa a area',S.pavs['Superior'].shaft.join()==='100,150'&&S.pavs['Superior'].reg===null&&r.planos[1].recorte.x0===500&&r.planos[1].recorte.w===500);
+  S.pi=2;const q=M.placePavCore([10,10],'');t('apos recorte automatico segue a planta aberta',q.pav==='Superior'&&!q.err);
+  S.pi=0;S.items=[{uid:'a',pt:[1,1],pav:'Cobertura',amb:'X'}];S.pavs['Térreo'].reg=[0,0,5,5];t('recorte recusa com produtos na planta',!!M.pavRecortarCore().err);
+  S.items=[];S.pavs['Térreo'].reg=null;t('recorte sem area marcada recusa',!!M.pavRecortarCore().err);
+  Object.assign(S,sv);
+  console.log('ok recorte de pavimentos');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
