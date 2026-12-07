@@ -1035,4 +1035,19 @@ S.items=[];S.ambs=[];S.proj={rooms:[]};S.wps=[];S.sup=new Set();S.pick={};
   console.log('ok sistema e ambiente dos links');
 }
 
+// renomear pavimento (erro de digitacao)
+{
+  const sv={items:S.items,hubs:S.hubs,pavs:S.pavs,plans:S.plans,pi:S.pi};
+  S.plans=[{label:'A',img:null,pxm:50},{label:'B',img:null,pxm:50}];S.pi=0;
+  S.pavs={'Térreo':{pl:0,reg:null,shaft:[5,5],lvl:1},'Supeior':{pl:1,reg:[0,0,100,100],shaft:[9,9],lvl:2},'Cobertura':{pl:1,reg:null,shaft:null,lvl:null}};
+  S.items=[{uid:'r1',pt:[1,1],pav:'Supeior',amb:'X'},{uid:'r2',pt:[1,1],pav:'Térreo',amb:'X'}];S.hubs=[{id:1,type:'QA',pav:'supeior',pt:[1,1]}];
+  const r=M.pavRenomearCore('supeior','Superior');
+  t('renomear pavimento',r.ok&&r.pav==='Superior'&&r.mudou===2&&!S.pavs['Supeior']&&S.pavs['Superior'].pl===1&&S.pavs['Superior'].lvl===2&&S.pavs['Superior'].shaft[0]===9&&Object.keys(S.pavs).join()==='Térreo,Superior,Cobertura');
+  t('renomear leva itens e centrais',S.items[0].pav==='Superior'&&S.items[1].pav==='Térreo'&&S.hubs[0].pav==='Superior');
+  t('renomear recusa nome repetido e vazio',!!M.pavRenomearCore('Superior','térreo').err&&!!M.pavRenomearCore('Superior','  ').err&&!!M.pavRenomearCore('Nada','X').err);
+  t('renomear so caixa e mesmo nome',M.pavRenomearCore('Superior','SUPERIOR').ok&&S.pavs['SUPERIOR']&&M.pavRenomearCore('SUPERIOR','SUPERIOR').mudou===0);
+  Object.assign(S,sv);
+  console.log('ok renomear pavimento');
+}
+
 console.log(ok?'regras-escala ok':'regras-escala FALHOU');process.exit(ok?0:1)
